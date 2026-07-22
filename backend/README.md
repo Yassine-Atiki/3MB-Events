@@ -47,7 +47,6 @@ Profile `dev` is active by default. Demo accounts (Flyway V2):
 |-------|----------|------|
 | `admin@3mb.com` | `Password123!` | ADMIN |
 | `organizer@3mb.com` | `Password123!` | ORGANIZER |
-| `participant@3mb.com` | `Password123!` | PARTICIPANT |
 
 ## Environment variables
 
