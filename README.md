@@ -1,47 +1,74 @@
-# 3MB Events — Backend API
+# 3MB Events
 
-Spring Boot 4 / Java 21 REST API for the 3MB Events Angular frontend.  
-Contract: [`docs/frontend-api-contract.md`](docs/frontend-api-contract.md).
+Platform for creating and managing events — Angular frontend + Spring Boot API, packaged as a monorepo.
 
-## Stack
+## Structure
 
-- Spring Boot Web MVC, Security (JWT + opaque refresh), Data JPA
-- PostgreSQL + Flyway
-- Springdoc OpenAPI (`/swagger-ui.html`)
-- Actuator (`/actuator/health`)
+```
+3MB EVENTS/
+├── backend/          # Spring Boot 4 / Java 21 REST API
+├── frontend/         # Angular SPA
+├── docker-compose.yml
+└── README.md         # this file
+```
+
+| Package | Docs |
+|---------|------|
+| Backend | [`backend/README.md`](backend/README.md) |
+| Frontend | [`frontend/README.md`](frontend/README.md) |
 
 ## Quick start (Docker)
 
-1. Copy env file and fill secrets: `cp .env.example .env`
-2. Start:
+Runs PostgreSQL, the API, and the web UI together.
+
+1. Copy and fill secrets (never commit `.env`):
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+2. From the repository root:
 
 ```bash
 docker compose up --build
 ```
 
-API: `http://localhost:8080`  
-Swagger: `http://localhost:8080/swagger-ui.html`
+| Service | URL |
+|---------|-----|
+| Web UI | http://localhost:8088 |
+| API | http://localhost:8080 |
+| Swagger | http://localhost:8080/swagger-ui.html |
 
-Compose reads credentials from `.env` (never commit that file).
+Compose loads credentials from `backend/.env`.
 
 ## Local development
 
-1. Start PostgreSQL (or `docker compose up db -d`).
-2. Copy env file: `cp .env.example .env` and set at least:
-   - `SPRING_DATASOURCE_*`
-   - `APP_JWT_SECRET`
-   - `APP_TOTP_ENCRYPTION_KEY`
-   - `APP_GOOGLE_CLIENT_ID` (for Google Sign-In)
-3. Create database `mb_events` (or match `POSTGRES_DB`).
-4. Run from the project root (so `.env` is found):
+### Backend
 
 ```bash
+# DB only (optional)
+docker compose up db -d
+
+cd backend
+cp .env.example .env   # if not already done
 ./mvnw spring-boot:run
 ```
 
-Spring loads `.env` via `spring.config.import` in `application.yml`.
+API: http://localhost:8080
 
-Profile `dev` is active by default. Demo accounts (Flyway V2):
+### Frontend
+
+```bash
+cd frontend
+npm install
+ng serve
+```
+
+UI: http://localhost:4200 — point the app at `http://localhost:8080/api` and ensure `APP_CORS_ORIGINS` includes `http://localhost:4200`.
+
+## Demo accounts
+
+Seeded by Flyway (profile `dev`):
 
 | Email | Password | Role |
 |-------|----------|------|
@@ -49,41 +76,6 @@ Profile `dev` is active by default. Demo accounts (Flyway V2):
 | `organizer@3mb.com` | `Password123!` | ORGANIZER |
 | `participant@3mb.com` | `Password123!` | PARTICIPANT |
 
-## Environment variables
+## Environment
 
-See [`.env.example`](.env.example) for the full list. Required for startup:
-
-| Variable | Description |
-|----------|-------------|
-| `SPRING_DATASOURCE_URL` | JDBC URL |
-| `SPRING_DATASOURCE_USERNAME` | DB user |
-| `SPRING_DATASOURCE_PASSWORD` | DB password |
-| `APP_JWT_SECRET` | HS256 secret (≥ 32 chars) |
-| `APP_TOTP_ENCRYPTION_KEY` | Base64 AES key (16/24/32 bytes) |
-
-Optional: `APP_GOOGLE_CLIENT_ID`, `RESEND_*`, `STRIPE_*`, CORS / frontend URLs.
-
-## Connect Angular frontend
-
-1. Set `environment.apiUrl` to `http://localhost:8080/api` (dev).
-2. Disable the mock interceptor.
-3. Ensure CORS includes `http://localhost:4200` (`APP_CORS_ORIGINS`).
-4. Auth header: `Authorization: Bearer <accessToken>` — silent refresh via `POST /api/auth/refresh`.
-
-## Tests
-
-```bash
-./mvnw test
-```
-
-Integration tests use Testcontainers (Docker required) and test-only secrets in `src/test/resources/application.properties`.
-
-## Production checklist
-
-- Use a strong unique `APP_JWT_SECRET` and `APP_TOTP_ENCRYPTION_KEY`
-- Use profile `prod` and managed PostgreSQL
-- Set Stripe / Resend keys only via env (never in YAML)
-- Terminate TLS at reverse proxy
-- Restrict CORS to real frontend origins
-- Do not commit `.env` or `application-local.yml`
-- Rotate any secret that was ever committed to git history
+See [`backend/.env.example`](backend/.env.example) for the full list. At minimum set database credentials, `APP_JWT_SECRET`, and `APP_TOTP_ENCRYPTION_KEY`.

@@ -1,54 +1,51 @@
-HELP.md
-DEMO-SEED.md
-target/
-.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
+# --- Backend (Java / Maven) ---
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
+!backend/**/src/main/**/target/
+!backend/**/src/test/**/target/
+backend/.idea/
+backend/*.iml
+backend/*.iws
+backend/*.ipr
+backend/.env
+backend/.env.local
+backend/.env.*.local
+!backend/.env.example
+backend/src/main/resources/application-local.yml
+backend/**/application-local.yml
+backend/dep-tree.txt
+backend/.cursor/
+backend/.cursorrules
+backend/.cursorignore
 
-### STS ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
+# --- Frontend (Angular / Node) ---
+frontend/node_modules/
+frontend/dist/
+frontend/tmp/
+frontend/out-tsc/
+frontend/.angular/cache
+frontend/.env
+frontend/.env.local
+frontend/.env.*.local
+!frontend/.env.example
+frontend/.cursor/
+frontend/.claude/
+frontend/.gitnexus/
 
-### IntelliJ IDEA ###
-.idea
-*.iws
-*.iml
-*.ipr
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
-
-### VS Code ###
+# --- IDE / editor ---
+.idea/
 .vscode/
+*.iml
+.DS_Store
+Thumbs.db
 
-### Env / secrets — never commit ###
+# --- Secrets / credentials ---
 .env
 .env.local
 .env.*.local
 !.env.example
-src/main/resources/application-local.yml
-**/application-local.yml
 *.pem
 *.p12
 *.jks
 credentials.json
 service-account*.json
-
-### AI TOOLS ###
-.cursorrules
-.cursorignore
-.cursor/
-
-dep-tree.txt
