@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    # Non-secret local defaults only — override via .env (required password there).
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/mb_events}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    show-sql: true
+
+logging:
+  level:
+    com.mbevents._mb_events: DEBUG

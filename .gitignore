@@ -1,4 +1,5 @@
 HELP.md
+DEMO-SEED.md
 target/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
@@ -31,3 +32,23 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Env / secrets — never commit ###
+.env
+.env.local
+.env.*.local
+!.env.example
+src/main/resources/application-local.yml
+**/application-local.yml
+*.pem
+*.p12
+*.jks
+credentials.json
+service-account*.json
+
+### AI TOOLS ###
+.cursorrules
+.cursorignore
+.cursor/
+
+dep-tree.txt
