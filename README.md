@@ -21,16 +21,16 @@ Platform for creating and managing events — Angular frontend + Spring Boot API
 
 Runs PostgreSQL, the API, and the web UI together.
 
-1. Copy and fill secrets (never commit `.env`):
+1. Copy and fill secrets at the **repository root** (never commit `.env`):
 
 ```bash
-cp backend/.env.example backend/.env
+cp .env.example .env
 ```
 
 2. From the repository root:
 
 ```bash
-docker compose up --build
+docker compose up -d
 ```
 
 | Service | URL |
@@ -39,7 +39,7 @@ docker compose up --build
 | API | http://localhost:8080 |
 | Swagger | http://localhost:8080/swagger-ui.html |
 
-Compose loads credentials from `backend/.env`.
+Compose reads **only** the root `.env` and passes variables to the API via `environment:`.
 
 ## Local development
 
@@ -49,8 +49,8 @@ Compose loads credentials from `backend/.env`.
 # DB only (optional)
 docker compose up db -d
 
+# Root .env must exist (cp .env.example .env). For ng serve, set APP_FRONTEND_URL=http://localhost:4200
 cd backend
-cp .env.example .env   # if not already done
 ./mvnw spring-boot:run
 ```
 
@@ -77,4 +77,4 @@ Seeded by Flyway (profile `dev`):
 
 ## Environment
 
-See [`backend/.env.example`](backend/.env.example) for the full list. At minimum set database credentials, `APP_JWT_SECRET`, and `APP_TOTP_ENCRYPTION_KEY`.
+See [`.env.example`](.env.example) for the full list. At minimum set database credentials, `APP_JWT_SECRET`, and `APP_TOTP_ENCRYPTION_KEY`.

@@ -400,7 +400,7 @@ public class AuthService {
                     .build();
             passwordResetTokenRepository.save(resetToken);
 
-            String resetLink = appProperties.getFrontendUrl() + "/reset-password?token=" + plaintext;
+            String resetLink = appProperties.getFrontendUrl() + "/auth/reinitialiser/" + plaintext;
             emailSender.send(
                     user.getEmail(),
                     "Reset your 3MB Events password",

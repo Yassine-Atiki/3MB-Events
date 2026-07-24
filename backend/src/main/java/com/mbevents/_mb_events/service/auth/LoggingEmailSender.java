@@ -1,18 +1,19 @@
 package com.mbevents._mb_events.service.auth;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
 
 /**
- * Dev fallback when Resend is not configured — logs instead of sending.
+ * Fallback mailer when Resend is disabled — logs instead of sending.
+ * Always active unless {@code app.resend.enabled=true}.
  */
 @Slf4j
 @Component
-@ConditionalOnMissingBean(EmailSender.class)
+@ConditionalOnProperty(prefix = "app.resend", name = "enabled", havingValue = "false", matchIfMissing = true)
 public class LoggingEmailSender implements EmailSender {
 
     @Override

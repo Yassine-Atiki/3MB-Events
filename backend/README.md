@@ -12,36 +12,34 @@ Contract: [`docs/frontend-api-contract.md`](docs/frontend-api-contract.md).
 
 ## Quick start (Docker)
 
-1. Copy env file and fill secrets: `cp .env.example .env`
+1. At the **repository root**, copy and fill secrets: `cp .env.example .env`
 2. Start:
 
 ```bash
-docker compose up --build
+docker compose up -d
 ```
 
 API: `http://localhost:8080`  
 Swagger: `http://localhost:8080/swagger-ui.html`
 
-Compose reads credentials from `.env` (never commit that file).
+Compose reads the root `.env` only (never commit that file) and injects vars into the API container.
 
 ## Local development
 
 1. Start PostgreSQL (or `docker compose up db -d`).
-2. Copy env file: `cp .env.example .env` and set at least:
+2. At the repository root, copy env file: `cp .env.example .env` and set at least:
    - `SPRING_DATASOURCE_*`
    - `APP_JWT_SECRET`
    - `APP_TOTP_ENCRYPTION_KEY`
    - `APP_GOOGLE_CLIENT_ID` (for Google Sign-In)
 3. Create database `mb_events` (or match `POSTGRES_DB`).
-4. Run from the project root (so `.env` is found):
+4. Run from `backend/` (Spring loads `../.env` via `spring.config.import`):
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-Spring loads `.env` via `spring.config.import` in `application.yml`.
-
-Profile `dev` is active by default. Demo accounts (Flyway V2):
+Profile `dev` is active by default when not overridden. Demo accounts (Flyway V2):
 
 | Email | Password | Role |
 |-------|----------|------|
@@ -50,7 +48,7 @@ Profile `dev` is active by default. Demo accounts (Flyway V2):
 
 ## Environment variables
 
-See [`.env.example`](.env.example) for the full list. Required for startup:
+See [`../.env.example`](../.env.example) at the repository root for the full list. Required for startup:
 
 | Variable | Description |
 |----------|-------------|

@@ -1,15 +1,28 @@
 FROM eclipse-temurin:21-jdk-alpine AS build
+
 WORKDIR /workspace
-COPY mvnw .
+
 COPY .mvn .mvn
+COPY mvnw .
 COPY pom.xml .
+
+RUN chmod +x mvnw
+RUN ./mvnw dependency:go-offline
+
 COPY src src
-RUN chmod +x mvnw && ./mvnw -q -DskipTests package
+
+RUN ./mvnw clean package -DskipTests
 
 FROM eclipse-temurin:21-jre-alpine
+
 WORKDIR /app
+
 RUN addgroup -S app && adduser -S app -G app
+
 COPY --from=build /workspace/target/*.jar app.jar
+
 USER app
+
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+
+ENTRYPOINT ["java","-jar","app.jar"]

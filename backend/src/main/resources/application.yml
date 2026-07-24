@@ -11,8 +11,9 @@ spring:
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
   config:
-    # Loads KEY=VALUE from project-root .env (see .env.example). Never commit real secrets.
-    import: optional:file:.env[.properties]
+    # Loads KEY=VALUE from repo-root .env (cwd=backend → ../.env; cwd=root → .env).
+    # Docker Compose injects the same vars via environment:; file import is for local IDE/mvnw.
+    import: optional:file:../.env[.properties],optional:file:.env[.properties]
   servlet:
     multipart:
       max-file-size: 10MB

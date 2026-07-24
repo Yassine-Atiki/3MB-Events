@@ -9,6 +9,7 @@ import com.mbevents._mb_events.exception.UnauthorizedException;
 import com.mbevents._mb_events.exception.ValidationException;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -16,6 +17,7 @@ import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.util.Collections;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class GoogleIdTokenService {
@@ -27,7 +29,8 @@ public class GoogleIdTokenService {
     void init() {
         String clientId = appProperties.getGoogle().getClientId();
         if (!StringUtils.hasText(clientId)) {
-            throw new IllegalStateException("app.google.client-id must be configured");
+            log.warn("app.google.client-id is not set — Google login is disabled until configured");
+            return;
         }
         verifier = new GoogleIdTokenVerifier.Builder(new NetHttpTransport(), GsonFactory.getDefaultInstance())
                 .setAudience(Collections.singletonList(clientId))
@@ -35,6 +38,11 @@ public class GoogleIdTokenService {
     }
 
     public GoogleProfile verify(String idToken) {
+        if (verifier == null) {
+            throw new ValidationException(
+                    "Google login is not configured (APP_GOOGLE_CLIENT_ID missing)",
+                    "GOOGLE_NOT_CONFIGURED");
+        }
         if (!StringUtils.hasText(idToken)) {
             throw new ValidationException("Google ID token is required", "INVALID_GOOGLE_TOKEN");
         }
