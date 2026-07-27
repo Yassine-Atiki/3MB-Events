@@ -7,7 +7,6 @@ import {
   ChevronRight,
   LucideAngularModule,
   Plus,
-  ScanLine,
   Ticket,
   TrendingUp,
   Users
@@ -64,12 +63,6 @@ import { buildUrgencyList } from '../../shared/organizer/urgency.util';
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          @if (todayEvent(); as event) {
-            <a [routerLink]="['/organisateur/scan', event.id]" class="organizer-quick-chip">
-              <lucide-angular [img]="icons.ScanLine" [size]="14"></lucide-angular>
-              Scanner l'entrée
-            </a>
-          }
           <a routerLink="/organisateur/evenements" class="organizer-quick-chip">
             Mes événements
             <lucide-angular [img]="icons.ArrowUpRight" [size]="14"></lucide-angular>
@@ -166,13 +159,6 @@ import { buildUrgencyList } from '../../shared/organizer/urgency.util';
                       {{ formatTime(event.startAt) }} · {{ event.city }}
                     </p>
                   </div>
-                  <a
-                    [routerLink]="['/organisateur/scan', event.id]"
-                    class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/18"
-                  >
-                    <lucide-angular [img]="icons.ScanLine" [size]="14"></lucide-angular>
-                    Ouvrir le scan
-                  </a>
                 </div>
 
                 <div class="mt-auto flex flex-col items-center gap-5 pt-8 sm:flex-row sm:justify-center sm:gap-10">
@@ -182,7 +168,7 @@ import { buildUrgencyList } from '../../shared/organizer/urgency.util';
                     [size]="188"
                     [strokeWidth]="11"
                     [showRatio]="true"
-                    label="Scannés"
+                    label="Entrées validées"
                     accent="#7BDAC2"
                     track="rgba(255,255,255,0.14)"
                   />
@@ -192,7 +178,7 @@ import { buildUrgencyList } from '../../shared/organizer/urgency.util';
                       / {{ liveEntryMax() }} entrées validées
                     </p>
                     <p class="mt-3 max-w-xs text-xs leading-relaxed text-white/55">
-                      Compteur rafraîchi à chaque scan — suivez le flux d'entrée en temps réel.
+                      Compteur mis à jour automatiquement — validation des entrées via l'app mobile organisateur.
                     </p>
                   </div>
                 </div>
@@ -362,7 +348,6 @@ export class OrganizerDashboardPage implements OnDestroy {
     TrendingUp,
     ChevronRight,
     ArrowUpRight,
-    ScanLine,
     Banknote,
     Users,
     Ticket

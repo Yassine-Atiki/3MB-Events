@@ -103,15 +103,6 @@ export const routes: Routes = [
       // Legacy alias kept for backward compatibility with previously bookmarked links.
       { path: 'mes-evenements', redirectTo: 'evenements', pathMatch: 'full' },
       {
-        path: 'scanner',
-        loadComponent: () =>
-          import('./features/organizer/scanner-picker.page').then((m) => m.ScannerPickerPage)
-      },
-      {
-        path: 'scan/:eventId',
-        loadComponent: () => import('./features/organizer/scan.page').then((m) => m.ScanPage)
-      },
-      {
         path: 'remboursements',
         loadComponent: () => import('./features/organizer/refunds.page').then((m) => m.OrganizerRefundsPage)
       },

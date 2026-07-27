@@ -13,7 +13,6 @@ import {
   LogOut,
   LucideAngularModule,
   Menu,
-  ScanLine,
   ScrollText,
   Settings,
   Users
@@ -114,7 +113,6 @@ export class AppShellComponent {
           { label: 'Mes événements', path: '/organisateur/evenements', icon: CalendarDays },
           { label: 'Lieux', path: '/organisateur/lieux', icon: Building2 },
           { label: 'Catégories', path: '/organisateur/categories', icon: FolderTree },
-          { label: 'Scanner', path: '/organisateur/scanner', icon: ScanLine },
           { label: 'Remboursements', path: '/organisateur/remboursements', icon: Banknote }
         ];
       case 'ADMIN':

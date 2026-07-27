@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 
 import { TicketInfo, TicketService } from '../../core/api/ticket.service';
 import { QrCodeDisplayComponent } from '../../shared/ui/qr-code-display/qr-code-display.component';
@@ -11,7 +11,7 @@ import { buildPublicTicketUrl, extractQrCode } from '../../shared/organizer/qr-p
   selector: 'app-public-ticket-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
-  imports: [RouterLink, SkeletonComponent, QrCodeDisplayComponent],
+  imports: [SkeletonComponent, QrCodeDisplayComponent],
   template: `
     <div class="min-h-screen bg-gradient-to-b from-slate-50 to-white px-4 py-10">
       <div class="mx-auto max-w-lg">
@@ -76,16 +76,8 @@ import { buildPublicTicketUrl, extractQrCode } from '../../shared/organizer/qr-p
 
               @if (ticket.mode === 'ORGANIZER_VIEW') {
                 <p class="mt-2 text-center text-xs text-text-secondary">
-                  Mode lecture seule — pour valider l'entrée, utilisez le scanner organisateur.
+                  Mode lecture seule — pour valider l'entrée, utilisez l'app mobile organisateur.
                 </p>
-                @if (ticket.canValidate && ticket.eventId) {
-                  <a
-                    [routerLink]="['/organisateur/scan', ticket.eventId]"
-                    class="mt-1 inline-flex rounded-lg bg-brand-teal px-4 py-2 text-sm font-semibold text-white"
-                  >
-                    Ouvrir le scanner
-                  </a>
-                }
               } @else {
                 <p class="mt-2 text-center text-xs leading-relaxed text-text-secondary">
                   Ce QR est en consultation uniquement. Seul le personnel à l'entrée peut le valider.

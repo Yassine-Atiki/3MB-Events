@@ -10,7 +10,6 @@ import {
   LucideAngularModule,
   Pencil,
   Plus,
-  ScanLine,
   Sparkles,
   Table as TableIcon,
   Ticket as TicketIcon,
@@ -222,13 +221,6 @@ interface AttentionTile extends EventUrgency {
                     >
                       <lucide-angular [img]="icons.BarChart3" [size]="14"></lucide-angular>
                     </a>
-                    <a
-                      [routerLink]="['/organisateur/scan', tile.event.id]"
-                      class="rounded-md p-1.5 text-white/90 hover:bg-white/10"
-                      title="Scanner"
-                    >
-                      <lucide-angular [img]="icons.ScanLine" [size]="14"></lucide-angular>
-                    </a>
                     <button
                       type="button"
                       class="rounded-md p-1.5 text-white/90 hover:bg-red-500/80 disabled:opacity-50"
@@ -329,13 +321,6 @@ interface AttentionTile extends EventUrgency {
                     >
                       <lucide-angular [img]="icons.BarChart3" [size]="14"></lucide-angular>
                     </a>
-                    <a
-                      [routerLink]="['/organisateur/scan', tile.event.id]"
-                      class="rounded-md p-1.5 text-white/90 hover:bg-white/10"
-                      title="Scanner"
-                    >
-                      <lucide-angular [img]="icons.ScanLine" [size]="14"></lucide-angular>
-                    </a>
                     <button
                       type="button"
                       class="rounded-md p-1.5 text-white/90 hover:bg-red-500/80 disabled:opacity-50"
@@ -420,13 +405,6 @@ interface AttentionTile extends EventUrgency {
                       title="Statistiques"
                     >
                       <lucide-angular [img]="icons.BarChart3" [size]="13"></lucide-angular>
-                    </a>
-                    <a
-                      [routerLink]="['/organisateur/scan', tile.event.id]"
-                      class="rounded-md p-1 text-white/90 hover:bg-white/10"
-                      title="Scanner"
-                    >
-                      <lucide-angular [img]="icons.ScanLine" [size]="13"></lucide-angular>
                     </a>
                     <button
                       type="button"
@@ -520,13 +498,6 @@ interface AttentionTile extends EventUrgency {
                       >
                         <lucide-angular [img]="icons.BarChart3" [size]="15"></lucide-angular>
                       </a>
-                      <a
-                        [routerLink]="['/organisateur/scan', event.id]"
-                        class="rounded-md p-1.5 text-text-secondary transition-colors hover:bg-organizer-bg hover:text-brand-teal-dark"
-                        title="Scanner"
-                      >
-                        <lucide-angular [img]="icons.ScanLine" [size]="15"></lucide-angular>
-                      </a>
                       <button
                         type="button"
                         class="rounded-md p-1.5 text-text-secondary transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
@@ -563,7 +534,6 @@ export class OrganizerEventsListPage {
     ClipboardList,
     TicketIcon,
     BarChart3,
-    ScanLine,
     Sparkles,
     LayoutGrid,
     TableIcon,
