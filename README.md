@@ -78,3 +78,13 @@ Seeded by Flyway (profile `dev`):
 ## Environment
 
 See [`.env.example`](.env.example) for the full list. At minimum set database credentials, `APP_JWT_SECRET`, and `APP_TOTP_ENCRYPTION_KEY`.
+
+## 👤 Authors
+
+<table>
+  <tr>
+    <td align="center">
+      <strong>Yassine Atiki</strong><br/>
+    </td>
+  </tr>
+</table>
