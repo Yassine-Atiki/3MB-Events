@@ -72,7 +72,7 @@ public class ResendEmailSender implements EmailSender {
             List<EmailAttachment> attachments) {
         String from = appProperties.getResend().getFrom();
         if (!StringUtils.hasText(from)) {
-            from = "onboarding@resend.dev";
+            from = "noreply@3mb-events.online";
         }
 
         CreateEmailOptions.Builder builder = CreateEmailOptions.builder()
@@ -119,9 +119,8 @@ public class ResendEmailSender implements EmailSender {
         String lower = resendMessage.toLowerCase();
         if (lower.contains("not verified") || lower.contains("domain")) {
             return "Resend refuse l'envoi vers " + to
-                    + ". Avec onboarding@resend.dev vous ne pouvez envoyer qu'à l'e-mail de votre compte Resend "
-                    + "(ex. yassinebusnisse@gmail.com). Pour les autres destinataires, vérifiez un domaine sur "
-                    + "https://resend.com/domains.";
+                    + ". Vérifiez que le domaine d'expédition (ex. 3mb-events.online) est validé sur "
+                    + "https://resend.com/domains et que RESEND_FROM utilise une adresse de ce domaine.";
         }
         return "Resend : " + resendMessage;
     }

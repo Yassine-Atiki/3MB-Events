@@ -43,8 +43,8 @@ app:
   resend:
     enabled: ${RESEND_ENABLED:false}
     api-key: ${RESEND_API_KEY:}
-    # Test sender (Resend docs). Replace with your verified domain address in production.
-    from: ${RESEND_FROM:onboarding@resend.dev}
+    # Verified domain sender (override via RESEND_FROM)
+    from: ${RESEND_FROM:noreply@3mb-events.online}
   google:
     client-id: ${APP_GOOGLE_CLIENT_ID:}
     client-secret: ${APP_GOOGLE_CLIENT_SECRET:}

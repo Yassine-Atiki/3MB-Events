@@ -112,7 +112,7 @@ public class AppProperties {
         /** When true and api-key is set, ResendEmailSender is active. */
         private boolean enabled;
         private String apiKey;
-        private String from = "onboarding@resend.dev";
+        private String from = "noreply@3mb-events.online";
 
         public boolean isEnabled() {
             return enabled;
