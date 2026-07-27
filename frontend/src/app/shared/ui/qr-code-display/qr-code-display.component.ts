@@ -1,4 +1,5 @@
 import { Component, effect, input, signal } from '@angular/core';
+import { toDataURL } from 'qrcode';
 
 @Component({
   selector: 'app-ui-qr-code',
@@ -23,8 +24,7 @@ export class QrCodeDisplayComponent {
         return;
       }
 
-      import('qrcode')
-        .then((QRCode) => QRCode.toDataURL(text, { width: size, margin: 1 }))
+      void toDataURL(text, { width: size, margin: 1 })
         .then((url) => {
           this.dataUrl.set(url);
           this.error.set(null);
