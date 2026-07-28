@@ -35,9 +35,6 @@ export interface ResolvedAddress {
   country: string;
 }
 
-/** Morocco bounding box for Nominatim viewbox: left,top,right,bottom */
-const MOROCCO_VIEWBOX = '-17.2,35.95,-0.95,20.75';
-
 /**
  * Geocoding via the backend Nominatim proxy (Morocco-scoped search).
  * Calls `/api/geocode` so the auth interceptor attaches JWT in dev and prod.
@@ -47,7 +44,6 @@ const MOROCCO_VIEWBOX = '-17.2,35.95,-0.95,20.75';
 export class NominatimService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = environment.nominatimUrl.replace(/\/$/, '');
-  private readonly email = 'dev@3mbevents.com';
   private readonly minIntervalMs = 1000;
 
   private queue: Promise<void> = Promise.resolve();
@@ -60,16 +56,8 @@ export class NominatimService {
     }
 
     const params = new HttpParams()
-      .set('format', 'json')
       .set('q', q)
-      .set('addressdetails', '1')
-      .set('limit', String(limit))
-      .set('countrycodes', 'ma')
-      .set('viewbox', MOROCCO_VIEWBOX)
-      .set('bounded', '0')
-      .set('dedupe', '1')
-      .set('accept-language', 'fr')
-      .set('email', this.email);
+      .set('limit', String(limit));
 
     return this.enqueue(() =>
       this.http.get<NominatimSearchResult[]>(`${this.baseUrl}/search`, { params })
@@ -81,12 +69,8 @@ export class NominatimService {
 
   reverse(latitude: number, longitude: number): Observable<ResolvedAddress | null> {
     const params = new HttpParams()
-      .set('format', 'json')
       .set('lat', String(latitude))
-      .set('lon', String(longitude))
-      .set('addressdetails', '1')
-      .set('accept-language', 'fr')
-      .set('email', this.email);
+      .set('lon', String(longitude));
 
     return this.enqueue(() =>
       this.http.get<NominatimSearchResult>(`${this.baseUrl}/reverse`, { params })

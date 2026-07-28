@@ -17,6 +17,10 @@ FROM eclipse-temurin:21-jre-alpine
 
 WORKDIR /app
 
+# CA bundle for outbound HTTPS (Nominatim, Stripe, Resend, etc.)
+RUN apk add --no-cache ca-certificates tzdata \
+    && update-ca-certificates
+
 RUN addgroup -S app && adduser -S app -G app
 
 COPY --from=build /workspace/target/*.jar app.jar
@@ -25,4 +29,4 @@ USER app
 
 EXPOSE 8080
 
-ENTRYPOINT ["java","-jar","app.jar"]
+ENTRYPOINT ["java","-Djava.net.preferIPv4Stack=true","-jar","app.jar"]
