@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, viewChild, ElementRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -200,7 +201,21 @@ import { ToastService } from '../../shared/ui/toast/toast.service';
                         </span>
                       </span>
                     </td>
-                    <td class="text-text-secondary">{{ ticketTypeName(row.ticketTypeId) }}</td>
+                    <td class="organizer-ticket-type-cell" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+                      @if (canChangeTicketType(row)) {
+                        <app-ui-select
+                          class="organizer-inline-ticket-select"
+                          [options]="ticketTypeOptions()"
+                          [clearable]="false"
+                          [ngModel]="row.ticketTypeId"
+                          [disabled]="changingTicketTypeId() === row.id"
+                          (ngModelChange)="changeTicketTypeInline(row, $event)"
+                          name="ticketType-{{ row.id }}"
+                        />
+                      } @else {
+                        <span class="text-text-secondary">{{ ticketTypeName(row.ticketTypeId) }}</span>
+                      }
+                    </td>
                     <td class="text-sm tabular-nums text-text-secondary">{{ formatTotal(row) }}</td>
                     <td>
                       <app-status-dot
@@ -473,6 +488,7 @@ export class EventRegistrationsPage {
   protected readonly statusFilter = signal('all');
   protected readonly searchQuery = signal('');
   protected readonly deletingId = signal<string | null>(null);
+  protected readonly changingTicketTypeId = signal<string | null>(null);
   protected readonly drawerOpen = signal(false);
   protected readonly addDrawerOpen = signal(false);
   protected readonly importDrawerOpen = signal(false);
@@ -571,6 +587,36 @@ export class EventRegistrationsPage {
 
   protected ticketTypeName(ticketTypeId: string): string {
     return this.ticketTypeNames()[ticketTypeId] ?? '—';
+  }
+
+  protected canChangeTicketType(registration: Registration): boolean {
+    return registration.status !== 'CANCELLED' && registration.status !== 'REFUNDED';
+  }
+
+  protected changeTicketTypeInline(registration: Registration, ticketTypeId: string): void {
+    if (!ticketTypeId || ticketTypeId === registration.ticketTypeId) return;
+    if (!this.canChangeTicketType(registration)) return;
+
+    this.changingTicketTypeId.set(registration.id);
+    this.registrationService.changeTicketType(registration.id, ticketTypeId).subscribe({
+      next: (updated) => {
+        this.registrations.update((list) => list.map((r) => (r.id === updated.id ? updated : r)));
+        const selected = this.selectedRegistration();
+        if (selected?.id === updated.id) {
+          this.selectedRegistration.set(updated);
+          this.editTicketTypeId.set(updated.ticketTypeId);
+        }
+        this.changingTicketTypeId.set(null);
+        this.toast.success('Type de billet mis à jour.');
+      },
+      error: (error: HttpErrorResponse) => {
+        this.changingTicketTypeId.set(null);
+        this.toast.error(
+          (error.error as { message?: string } | null)?.message ??
+            'Impossible de changer le type de billet.'
+        );
+      }
+    });
   }
 
   /** Manual/import invites are not paid sales — show a dash instead of a ticket price. */

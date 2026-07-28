@@ -93,7 +93,19 @@ interface StoredRegistrationMarker {
             </div>
           </div>
         } @else if (info(); as event) {
-          <div class="public-reg-panel">
+          <div class="public-reg-panel" [class.public-reg-panel--with-cover]="!!event.coverImageUrl">
+            @if (event.coverImageUrl) {
+              <div class="public-reg-cover">
+                <img
+                  class="public-reg-cover-img"
+                  [src]="event.coverImageUrl"
+                  [alt]="event.eventTitle"
+                />
+                <div class="public-reg-cover-fade" aria-hidden="true"></div>
+                <div class="public-reg-cover-glow" aria-hidden="true"></div>
+              </div>
+            }
+            <div class="public-reg-body">
             <p class="public-reg-kicker">Inscription</p>
             <h1 class="public-reg-title">{{ event.eventTitle }}</h1>
             @if (event.shortDescription) {
@@ -212,6 +224,7 @@ interface StoredRegistrationMarker {
                 En vous inscrivant, vous confirmez vos informations pour cet événement.
               </p>
             </form>
+            </div>
           </div>
         }
       </div>

@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { CalendarDays, Check, LucideAngularModule, Mail, MapPin, Plus, Search, UserCheck, Users } from 'lucide-angular';
+import { CalendarDays, Check, LucideAngularModule, Mail, MapPin, Pencil, Plus, Search, Trash2, UserCheck, Users } from 'lucide-angular';
 import { finalize } from 'rxjs';
 
 import { EventService } from '../../core/api/event.service';
@@ -305,6 +305,10 @@ function extractErrorMessage(error: HttpErrorResponse, fallback: string): string
                       </td>
                       <td class="px-3 py-4">
                         <div class="flex flex-wrap justify-end gap-2">
+                          <app-ui-button size="sm" variant="secondary" (clicked)="openEditModal(host)">
+                            <lucide-angular [img]="icons.Pencil" [size]="14"></lucide-angular>
+                            Modifier
+                          </app-ui-button>
                           <app-ui-button size="sm" variant="secondary" (clicked)="openAssignmentsModal(host)">
                             Événements
                           </app-ui-button>
@@ -315,7 +319,7 @@ function extractErrorMessage(error: HttpErrorResponse, fallback: string): string
                             </app-ui-button>
                           }
                           @if (host.status === 'ACTIVE') {
-                            <app-ui-button size="sm" variant="danger" (clicked)="deactivateHost(host)">
+                            <app-ui-button size="sm" variant="secondary" (clicked)="deactivateHost(host)">
                               Désactiver
                             </app-ui-button>
                           } @else if (!host.invitationPending) {
@@ -323,6 +327,10 @@ function extractErrorMessage(error: HttpErrorResponse, fallback: string): string
                               Réactiver
                             </app-ui-button>
                           }
+                          <app-ui-button size="sm" variant="danger" (clicked)="deleteHost(host)">
+                            <lucide-angular [img]="icons.Trash2" [size]="14"></lucide-angular>
+                            Supprimer
+                          </app-ui-button>
                         </div>
                       </td>
                     </tr>
@@ -411,6 +419,23 @@ function extractErrorMessage(error: HttpErrorResponse, fallback: string): string
       </form>
     </app-ui-modal>
 
+    <app-ui-modal [open]="editModalOpen()" title="Modifier l'hôte" (close)="closeEditModal()">
+      <form [formGroup]="editForm" class="flex flex-col gap-4" (ngSubmit)="submitEdit()">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <app-ui-input label="Prénom" formControlName="firstName" />
+          <app-ui-input label="Nom" formControlName="lastName" />
+        </div>
+        <app-ui-input label="E-mail" type="email" formControlName="email" />
+        <p class="text-xs text-text-secondary">
+          Si l'e-mail change et que l'invitation est encore en attente, un nouveau lien d'activation sera envoyé.
+        </p>
+        <div class="flex justify-end gap-2 pt-2">
+          <app-ui-button type="button" variant="secondary" (clicked)="closeEditModal()">Annuler</app-ui-button>
+          <app-ui-button type="submit" [loading]="saving()">Enregistrer</app-ui-button>
+        </div>
+      </form>
+    </app-ui-modal>
+
     <app-ui-modal
       [open]="assignmentsModalOpen()"
       title="Événements assignés"
@@ -483,7 +508,7 @@ export class OrganizerHostsPage implements OnInit {
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
 
-  protected readonly icons = { Users, Plus, Search, Mail, CalendarDays, UserCheck, MapPin, Check };
+  protected readonly icons = { Users, Plus, Search, Mail, CalendarDays, UserCheck, MapPin, Check, Pencil, Trash2 };
 
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
@@ -494,12 +519,20 @@ export class OrganizerHostsPage implements OnInit {
   protected readonly assignmentEventSearch = signal('');
 
   protected readonly createModalOpen = signal(false);
+  protected readonly editModalOpen = signal(false);
   protected readonly assignmentsModalOpen = signal(false);
   protected readonly editingHost = signal<Host | null>(null);
+  protected readonly profileHost = signal<Host | null>(null);
   protected readonly selectedCreateEventIds = signal<string[]>([]);
   protected readonly selectedAssignmentEventIds = signal<string[]>([]);
 
   protected readonly createForm = this.fb.nonNullable.group({
+    firstName: ['', Validators.required],
+    lastName: ['', Validators.required],
+    email: ['', [Validators.required, Validators.email]]
+  });
+
+  protected readonly editForm = this.fb.nonNullable.group({
     firstName: ['', Validators.required],
     lastName: ['', Validators.required],
     email: ['', [Validators.required, Validators.email]]
@@ -572,6 +605,21 @@ export class OrganizerHostsPage implements OnInit {
     this.createModalOpen.set(false);
   }
 
+  protected openEditModal(host: Host): void {
+    this.profileHost.set(host);
+    this.editForm.reset({
+      firstName: host.firstName,
+      lastName: host.lastName,
+      email: host.email
+    });
+    this.editModalOpen.set(true);
+  }
+
+  protected closeEditModal(): void {
+    this.editModalOpen.set(false);
+    this.profileHost.set(null);
+  }
+
   protected openAssignmentsModal(host: Host): void {
     this.editingHost.set(host);
     this.selectedAssignmentEventIds.set([...host.assignedEventIds]);
@@ -628,6 +676,33 @@ export class OrganizerHostsPage implements OnInit {
       });
   }
 
+  protected submitEdit(): void {
+    this.editForm.markAllAsTouched();
+    if (this.editForm.invalid) return;
+    const host = this.profileHost();
+    if (!host) return;
+
+    this.saving.set(true);
+    const value = this.editForm.getRawValue();
+    this.hostService
+      .update(host.id, {
+        firstName: value.firstName.trim(),
+        lastName: value.lastName.trim(),
+        email: value.email.trim()
+      })
+      .pipe(finalize(() => this.saving.set(false)))
+      .subscribe({
+        next: (updated) => {
+          this.hosts.update((list) => list.map((h) => (h.id === updated.id ? updated : h)));
+          this.closeEditModal();
+          this.toast.success('Informations mises à jour.');
+        },
+        error: (error: HttpErrorResponse) => {
+          this.toast.error(extractErrorMessage(error, 'Impossible de modifier cet hôte.'));
+        }
+      });
+  }
+
   protected submitAssignments(): void {
     const host = this.editingHost();
     if (!host) return;
@@ -655,6 +730,28 @@ export class OrganizerHostsPage implements OnInit {
         this.toast.error(extractErrorMessage(error, "Impossible de renvoyer l'invitation."));
       }
     });
+  }
+
+  protected deleteHost(host: Host): void {
+    void this.confirmDialog
+      .confirm({
+        title: 'Supprimer cet hôte ?',
+        message: `${host.firstName} ${host.lastName} sera définitivement retiré de votre équipe. Cette action est irréversible.`,
+        confirmLabel: 'Supprimer',
+        tone: 'danger'
+      })
+      .then((ok) => {
+        if (!ok) return;
+        this.hostService.delete(host.id).subscribe({
+          next: () => {
+            this.hosts.update((list) => list.filter((h) => h.id !== host.id));
+            this.toast.success('Hôte supprimé.');
+          },
+          error: (error: HttpErrorResponse) => {
+            this.toast.error(extractErrorMessage(error, 'Impossible de supprimer cet hôte.'));
+          }
+        });
+      });
   }
 
   protected deactivateHost(host: Host): void {

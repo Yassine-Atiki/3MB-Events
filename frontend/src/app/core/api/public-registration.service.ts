@@ -10,6 +10,7 @@ export interface PublicRegistrationInfo {
   eventTitle: string;
   eventSlug: string;
   shortDescription: string;
+  coverImageUrl?: string | null;
   startAt: string;
   endAt: string;
   city: string;

@@ -7,6 +7,7 @@ import {
   CreateHostRequest,
   Host,
   UpdateHostAssignmentsRequest,
+  UpdateHostRequest,
   UpdateHostStatusRequest
 } from '../models';
 
@@ -21,6 +22,14 @@ export class HostService {
 
   create(payload: CreateHostRequest): Observable<Host> {
     return this.http.post<Host>(this.baseUrl, payload);
+  }
+
+  update(hostId: string, payload: UpdateHostRequest): Observable<Host> {
+    return this.http.put<Host>(`${this.baseUrl}/${hostId}`, payload);
+  }
+
+  delete(hostId: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${hostId}`);
   }
 
   updateAssignments(hostId: string, payload: UpdateHostAssignmentsRequest): Observable<Host> {

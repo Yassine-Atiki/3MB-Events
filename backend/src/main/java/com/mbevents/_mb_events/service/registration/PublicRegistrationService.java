@@ -56,6 +56,7 @@ public class PublicRegistrationService {
                 .eventTitle(event.getTitle())
                 .eventSlug(event.getSlug())
                 .shortDescription(event.getShortDescription())
+                .coverImageUrl(event.getCoverImageUrl())
                 .startAt(event.getStartAt())
                 .endAt(event.getEndAt())
                 .city(event.getCity())

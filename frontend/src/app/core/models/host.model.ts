@@ -25,6 +25,12 @@ export interface CreateHostRequest {
   eventIds: string[];
 }
 
+export interface UpdateHostRequest {
+  firstName: string;
+  lastName: string;
+  email: string;
+}
+
 export interface UpdateHostAssignmentsRequest {
   eventIds: string[];
 }

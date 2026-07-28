@@ -843,14 +843,14 @@ app-splash-cursor.auth-right-panel .splash-cursor-content {
 /* ========== UI Select — premium custom dropdown ========== */
 
 .ui-select-panel {
-  z-index: 1200;
+  z-index: 1400;
   margin: 0;
   padding: 0.35rem;
   list-style: none;
   overflow-y: auto;
   border-radius: 0.9rem;
   border: 1px solid color-mix(in srgb, var(--color-brand-teal) 16%, var(--color-hairline));
-  background: color-mix(in srgb, white 94%, transparent);
+  background: color-mix(in srgb, white 96%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   box-shadow:
@@ -1830,6 +1830,24 @@ app-splash-cursor.auth-right-panel .splash-cursor-content {
   padding: 0.625rem 0.875rem;
   border-bottom: 1px solid color-mix(in srgb, var(--color-hairline) 80%, transparent);
   color: var(--color-text-primary);
+}
+
+.organizer-ticket-type-cell {
+  min-width: 10.5rem;
+  max-width: 14rem;
+  vertical-align: middle;
+}
+
+.organizer-inline-ticket-select {
+  min-width: 9.5rem;
+}
+
+.organizer-inline-ticket-select button {
+  min-height: 2.15rem !important;
+  padding: 0.4rem 0.7rem !important;
+  border-radius: 0.7rem !important;
+  font-size: 0.78rem !important;
+  background: color-mix(in srgb, var(--color-organizer-bg) 70%, white) !important;
 }
 
 .organizer-dense-table tbody tr {
@@ -6048,11 +6066,87 @@ button.confirm-dialog-btn-danger:hover {
     0 1px 0 color-mix(in srgb, #ffffff 80%, transparent) inset,
     0 18px 48px color-mix(in srgb, #0f2e24 8%, transparent);
   padding: 1.6rem 1.35rem 1.75rem;
+  overflow: hidden;
+}
+
+.public-reg-panel--with-cover {
+  padding-top: 0;
+}
+
+.public-reg-cover {
+  position: relative;
+  margin: 0 -1.35rem 0;
+  height: clamp(10.5rem, 38vw, 13.5rem);
+  overflow: hidden;
+  background: linear-gradient(135deg, #1e4a3a, #53b29a);
+}
+
+@media (min-width: 640px) {
+  .public-reg-cover {
+    margin: 0 -2rem 0;
+    height: 14rem;
+  }
+}
+
+.public-reg-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  transform: scale(1.04);
+  animation: public-reg-cover-in 0.9s ease-out both;
+}
+
+.public-reg-cover-fade {
+  position: absolute;
+  inset: auto 0 0;
+  height: 55%;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, #ffffff 35%, transparent) 45%,
+    #ffffff 100%
+  );
+  pointer-events: none;
+}
+
+.public-reg-cover-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 60% at 20% 20%, color-mix(in srgb, #53b29a 22%, transparent), transparent 60%),
+    linear-gradient(180deg, color-mix(in srgb, #0f2e24 18%, transparent) 0%, transparent 42%);
+}
+
+.public-reg-body {
+  position: relative;
+  z-index: 1;
+}
+
+.public-reg-panel--with-cover .public-reg-kicker {
+  margin-top: 0.15rem;
+}
+
+@keyframes public-reg-cover-in {
+  from {
+    opacity: 0.55;
+    transform: scale(1.1);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.04);
+  }
 }
 
 @media (min-width: 640px) {
   .public-reg-panel {
     padding: 2rem 2rem 2.1rem;
+  }
+
+  .public-reg-panel--with-cover {
+    padding-top: 0;
   }
 }
 

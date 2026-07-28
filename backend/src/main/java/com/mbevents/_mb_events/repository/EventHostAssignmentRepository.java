@@ -2,6 +2,7 @@ package com.mbevents._mb_events.repository;
 
 import com.mbevents._mb_events.entity.EventHostAssignment;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -43,4 +44,8 @@ public interface EventHostAssignmentRepository extends JpaRepository<EventHostAs
     boolean existsActiveAssignment(@Param("hostId") UUID hostId, @Param("eventId") UUID eventId);
 
     List<EventHostAssignment> findByHost_Id(UUID hostId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM EventHostAssignment a WHERE a.host.id = :hostId")
+    void deleteAllByHostId(@Param("hostId") UUID hostId);
 }

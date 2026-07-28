@@ -1,16 +1,16 @@
 package com.mbevents._mb_events.controller.host;
 
-import com.mbevents._mb_events.dto.request.host.ActivateHostRequest;
 import com.mbevents._mb_events.dto.request.host.CreateHostRequest;
 import com.mbevents._mb_events.dto.request.host.UpdateHostAssignmentsRequest;
+import com.mbevents._mb_events.dto.request.host.UpdateHostRequest;
 import com.mbevents._mb_events.dto.request.host.UpdateHostStatusRequest;
-import com.mbevents._mb_events.dto.response.host.HostActivationInfoResponse;
 import com.mbevents._mb_events.dto.response.host.HostResponse;
 import com.mbevents._mb_events.service.host.HostService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,6 +41,19 @@ public class OrganizerHostController {
     @PostMapping
     public HostResponse createHost(@Valid @RequestBody CreateHostRequest request) {
         return hostService.createHost(request);
+    }
+
+    @PutMapping("/{hostId}")
+    public HostResponse updateHost(
+            @PathVariable UUID hostId,
+            @Valid @RequestBody UpdateHostRequest request) {
+        return hostService.updateHost(hostId, request);
+    }
+
+    @DeleteMapping("/{hostId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteHost(@PathVariable UUID hostId) {
+        hostService.deleteHost(hostId);
     }
 
     @PutMapping("/{hostId}/assignments")

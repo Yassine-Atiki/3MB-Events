@@ -1073,6 +1073,7 @@ function handleGetPublicRegistrationInfo(ctx: RouteContext) {
     eventTitle: event.title,
     eventSlug: event.slug,
     shortDescription: event.shortDescription,
+    coverImageUrl: event.coverImageUrl,
     startAt: event.startAt,
     endAt: event.endAt,
     city: event.city,

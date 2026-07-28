@@ -4,6 +4,7 @@ import com.mbevents._mb_events.config.AppProperties;
 import com.mbevents._mb_events.dto.request.host.ActivateHostRequest;
 import com.mbevents._mb_events.dto.request.host.CreateHostRequest;
 import com.mbevents._mb_events.dto.request.host.UpdateHostAssignmentsRequest;
+import com.mbevents._mb_events.dto.request.host.UpdateHostRequest;
 import com.mbevents._mb_events.dto.request.host.UpdateHostStatusRequest;
 import com.mbevents._mb_events.dto.response.event.EventResponse;
 import com.mbevents._mb_events.dto.response.host.HostActivationInfoResponse;
@@ -21,10 +22,13 @@ import com.mbevents._mb_events.exception.ForbiddenException;
 import com.mbevents._mb_events.exception.ResourceNotFoundException;
 import com.mbevents._mb_events.exception.ValidationException;
 import com.mbevents._mb_events.mapper.EventMapper;
+import com.mbevents._mb_events.repository.AuditLogRepository;
 import com.mbevents._mb_events.repository.EventHostAssignmentRepository;
 import com.mbevents._mb_events.repository.EventRepository;
 import com.mbevents._mb_events.repository.HostActivationTokenRepository;
+import com.mbevents._mb_events.repository.PasswordResetTokenRepository;
 import com.mbevents._mb_events.repository.RefreshTokenRepository;
+import com.mbevents._mb_events.repository.TotpRecoveryCodeRepository;
 import com.mbevents._mb_events.repository.UserRepository;
 import com.mbevents._mb_events.security.OwnershipGuard;
 import com.mbevents._mb_events.service.admin.AdminService;
@@ -66,6 +70,9 @@ public class HostService {
     private final EventHostAssignmentRepository assignmentRepository;
     private final HostActivationTokenRepository activationTokenRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final TotpRecoveryCodeRepository totpRecoveryCodeRepository;
+    private final AuditLogRepository auditLogRepository;
     private final OwnershipGuard ownershipGuard;
     private final AdminService adminService;
     private final EmailSender emailSender;
@@ -147,6 +154,61 @@ public class HostService {
                 Map.of("eventCount", desiredEvents.size()));
 
         return toHostResponse(host);
+    }
+
+    @Transactional
+    public HostResponse updateHost(UUID hostId, UpdateHostRequest request) {
+        User host = findHostInMyOrganization(hostId);
+        User organizer = ownershipGuard.currentUserEntity();
+
+        String firstName = request.getFirstName().trim();
+        String lastName = request.getLastName().trim();
+        String email = request.getEmail().trim().toLowerCase();
+
+        boolean emailChanged = !host.getEmail().equalsIgnoreCase(email);
+        if (emailChanged) {
+            if (userRepository.existsByEmailIgnoreCase(email)) {
+                User existing = userRepository.findByEmailIgnoreCase(email)
+                        .orElseThrow(() -> new ConflictException("Email already registered", "EMAIL_TAKEN"));
+                throw conflictForExistingUser(existing, requireOrganization(organizer));
+            }
+            host.setEmail(email);
+            refreshTokenRepository.revokeAllByUserId(host.getId());
+        }
+
+        host.setFirstName(firstName);
+        host.setLastName(lastName);
+        host = userRepository.save(host);
+
+        if (emailChanged && host.getStatus() == UserStatus.PENDING_VERIFICATION) {
+            List<Event> events = assignmentRepository.findActiveByHostId(host.getId()).stream()
+                    .map(EventHostAssignment::getEvent)
+                    .toList();
+            sendActivationInvitation(host, organizer, events);
+        }
+
+        adminService.log(organizer, "HOST_UPDATED", "User", host.getId().toString(),
+                Map.of("email", host.getEmail(), "emailChanged", emailChanged));
+
+        return toHostResponse(host);
+    }
+
+    @Transactional
+    public void deleteHost(UUID hostId) {
+        User host = findHostInMyOrganization(hostId);
+        User organizer = ownershipGuard.currentUserEntity();
+
+        refreshTokenRepository.deleteAllByUserId(host.getId());
+        passwordResetTokenRepository.deleteAllByUserId(host.getId());
+        activationTokenRepository.deleteAllByUserId(host.getId());
+        totpRecoveryCodeRepository.deleteAllByUserId(host.getId());
+        assignmentRepository.deleteAllByHostId(host.getId());
+        auditLogRepository.deleteAllByActorId(host.getId());
+
+        adminService.log(organizer, "HOST_DELETED", "User", host.getId().toString(),
+                Map.of("email", host.getEmail()));
+
+        userRepository.delete(host);
     }
 
     @Transactional

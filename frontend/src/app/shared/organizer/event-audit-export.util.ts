@@ -25,10 +25,23 @@ function fileSlug(audit: EventAudit): string {
   );
 }
 
-function summaryRows(audit: EventAudit): (string | number)[][] {
+/** Date + time when the report file is generated (export). */
+function formatExportDateTime(date = new Date()): string {
+  return new Intl.DateTimeFormat('fr-FR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  }).format(date);
+}
+
+function summaryRows(audit: EventAudit, exportedAt: string): (string | number)[][] {
   const rows: (string | number)[][] = [
     ['Audit événement', audit.title],
     ['Phase', phaseLabel(audit)],
+    ['Date et heure d’export', exportedAt],
     ['Début', audit.startAt],
     ['Fin', audit.endAt],
     ['Capacité', audit.capacity],
@@ -59,9 +72,10 @@ function summaryRows(audit: EventAudit): (string | number)[][] {
 
 /** Download an Excel event-audit report (before or after phase). */
 export function downloadEventAuditExcel(audit: EventAudit): void {
+  const exportedAt = formatExportDateTime();
   const workbook = XLSX.utils.book_new();
 
-  XLSX.utils.book_append_sheet(workbook, sheetFromRows(summaryRows(audit)), 'Synthèse');
+  XLSX.utils.book_append_sheet(workbook, sheetFromRows(summaryRows(audit, exportedAt)), 'Synthèse');
 
   const ticketRows: (string | number)[][] = [
     ['Type de billet', 'Inscriptions', 'Places'],
@@ -96,6 +110,7 @@ export function downloadEventAuditExcel(audit: EventAudit): void {
 
 /** Download a PDF event-audit report (before or after phase). */
 export function downloadEventAuditPdf(audit: EventAudit): void {
+  const exportedAt = formatExportDateTime();
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const margin = 16;
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -198,9 +213,10 @@ export function downloadEventAuditPdf(audit: EventAudit): void {
 
   title('Audit événement');
   subtitle(`${audit.title} · ${phaseLabel(audit)}`);
+  subtitle(`Généré le ${exportedAt}`);
 
   section('Synthèse');
-  for (const row of summaryRows(audit)) {
+  for (const row of summaryRows(audit, exportedAt)) {
     if (row.length === 0) {
       y += 2;
       continue;
@@ -227,6 +243,16 @@ export function downloadEventAuditPdf(audit: EventAudit): void {
     ['Date', 'Inscriptions cumulées'],
     audit.registrationTrend.map((point) => [point.label, point.value])
   );
+
+  const pageCount = doc.getNumberOfPages();
+  for (let page = 1; page <= pageCount; page++) {
+    doc.setPage(page);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(156, 163, 175);
+    doc.text(`Exporté le ${exportedAt}`, margin, pageHeight - 8);
+    doc.text(`Page ${page}/${pageCount}`, margin + contentWidth, pageHeight - 8, { align: 'right' });
+  }
 
   doc.save(`audit-${fileSlug(audit)}-${audit.phase.toLowerCase()}.pdf`);
 }

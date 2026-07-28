@@ -12,6 +12,7 @@ public record PublicRegistrationInfoResponse(
         String eventTitle,
         String eventSlug,
         String shortDescription,
+        String coverImageUrl,
         Instant startAt,
         Instant endAt,
         String city,

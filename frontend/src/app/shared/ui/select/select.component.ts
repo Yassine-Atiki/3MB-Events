@@ -2,6 +2,7 @@ import { NgStyle } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   HostListener,
   computed,
@@ -57,6 +58,7 @@ export class SelectComponent implements ControlValueAccessor {
   readonly clearable = input(true);
 
   private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly icons = { ChevronDown, Check };
   protected readonly selectId = `app-ui-select-${nextSelectId++}`;
@@ -69,6 +71,20 @@ export class SelectComponent implements ControlValueAccessor {
   protected readonly panelStyle = signal<Record<string, string>>({});
 
   private readonly triggerRef = viewChild<ElementRef<HTMLButtonElement>>('trigger');
+
+  constructor() {
+    const onScroll = (event: Event): void => {
+      if (!this.open()) return;
+      const target = event.target;
+      // Keep open while scrolling inside the dropdown panel itself.
+      if (target instanceof Node && this.host.nativeElement.contains(target)) {
+        return;
+      }
+      this.close();
+    };
+    document.addEventListener('scroll', onScroll, true);
+    this.destroyRef.onDestroy(() => document.removeEventListener('scroll', onScroll, true));
+  }
 
   protected readonly selectedOption = computed(
     () => this.options().find((option) => option.value === this.value()) ?? null
@@ -122,7 +138,6 @@ export class SelectComponent implements ControlValueAccessor {
   }
 
   @HostListener('window:resize')
-  @HostListener('window:scroll')
   onViewportChange(): void {
     if (this.open()) this.updatePanelPosition();
   }
@@ -244,28 +259,28 @@ export class SelectComponent implements ControlValueAccessor {
     const spaceBelow = window.innerHeight - rect.bottom;
     const spaceAbove = rect.top;
     const openUp = spaceBelow < minPanelHeight + gap && spaceAbove > spaceBelow;
+    const width = Math.max(rect.width, 160);
 
-    // Absolute within the trigger wrapper — avoids broken fixed coords when an
-    // ancestor has transform (e.g. page enter animations).
+    // Fixed to the viewport so the menu escapes overflow:auto table wrappers.
     if (openUp) {
       this.panelStyle.set({
-        position: 'absolute',
-        left: '0',
-        width: '100%',
+        position: 'fixed',
+        left: `${rect.left}px`,
+        width: `${width}px`,
         top: 'auto',
-        bottom: `${trigger.offsetHeight + gap}px`,
+        bottom: `${window.innerHeight - rect.top + gap}px`,
         'max-height': `${Math.max(minPanelHeight, Math.min(panelMaxHeight, spaceAbove - gap - 8))}px`,
-        'z-index': '1200'
+        'z-index': '1400'
       });
     } else {
       this.panelStyle.set({
-        position: 'absolute',
-        left: '0',
-        width: '100%',
-        top: `${trigger.offsetHeight + gap}px`,
+        position: 'fixed',
+        left: `${rect.left}px`,
+        width: `${width}px`,
+        top: `${rect.bottom + gap}px`,
         bottom: 'auto',
         'max-height': `${Math.max(minPanelHeight, Math.min(panelMaxHeight, spaceBelow - gap - 8))}px`,
-        'z-index': '1200'
+        'z-index': '1400'
       });
     }
   }
