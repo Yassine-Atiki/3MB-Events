@@ -15,7 +15,6 @@ import { forkJoin, of, Subject, switchMap, timer } from 'rxjs';
 import { catchError, takeUntil } from 'rxjs/operators';
 
 import { EventService } from '../../core/api/event.service';
-import { RefundService } from '../../core/api/refund.service';
 import { StatsService } from '../../core/api/stats.service';
 import { TicketService } from '../../core/api/ticket.service';
 import { AuthStore } from '../../core/auth/auth.store';
@@ -231,22 +230,6 @@ import { buildUrgencyList } from '../../shared/organizer/urgency.util';
             <p class="organizer-panel-eyebrow">Alertes</p>
             <h2 class="organizer-panel-title">À traiter</h2>
             <div class="mt-4 space-y-3">
-              <div class="organizer-alert-card" [class.organizer-alert-card--warn]="pendingRefunds() > 0">
-                <div class="flex items-center justify-between gap-2">
-                  <p class="text-xs font-semibold uppercase tracking-wide text-text-secondary">Remboursements</p>
-                  @if (pendingRefunds() > 0) {
-                    <span class="h-2 w-2 rounded-full bg-status-pending" aria-hidden="true"></span>
-                  }
-                </div>
-                <app-mono-counter class="mt-1 block" [value]="pendingRefunds()" size="lg" />
-                <a
-                  routerLink="/organisateur/remboursements"
-                  class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand-teal-dark hover:underline"
-                >
-                  Voir les demandes
-                  <lucide-angular [img]="icons.ChevronRight" [size]="12"></lucide-angular>
-                </a>
-              </div>
               <div class="organizer-alert-card">
                 <p class="text-xs font-semibold uppercase tracking-wide text-text-secondary">Inscriptions récentes</p>
                 <app-mono-counter class="mt-1 block" [value]="recentRegistrations()" size="lg" />
@@ -337,7 +320,6 @@ import { buildUrgencyList } from '../../shared/organizer/urgency.util';
 export class OrganizerDashboardPage implements OnDestroy {
   private readonly eventService = inject(EventService);
   private readonly statsService = inject(StatsService);
-  private readonly refundService = inject(RefundService);
   private readonly occupancyService = inject(OccupancyService);
   private readonly ticketService = inject(TicketService);
   protected readonly authStore = inject(AuthStore);
@@ -356,7 +338,6 @@ export class OrganizerDashboardPage implements OnDestroy {
   protected readonly loading = signal(true);
   protected readonly stats = signal<OrganizerStats | null>(null);
   protected readonly events = signal<Event[]>([]);
-  protected readonly pendingRefunds = signal(0);
   protected readonly occupancyByEvent = signal<Record<string, number>>({});
   protected readonly liveScanned = signal(0);
   protected readonly liveIssued = signal(0);
@@ -413,13 +394,11 @@ export class OrganizerDashboardPage implements OnDestroy {
 
     forkJoin({
       stats: this.statsService.getOrganizerStats(organizerId),
-      events: this.eventService.getByOrganizer(organizerId, { page: 0, size: 100 }),
-      refunds: this.refundService.search({ page: 0, size: 200 })
+      events: this.eventService.getByOrganizer(organizerId, { page: 0, size: 100 })
     }).subscribe({
-      next: ({ stats, events, refunds }) => {
+      next: ({ stats, events }) => {
         this.stats.set(stats);
         this.events.set(events.content);
-        this.pendingRefunds.set(refunds.content.filter((r) => r.status === 'REQUESTED').length);
 
         this.occupancyService.forEvents(events.content.map((e) => e.id)).subscribe((occupancy) => {
           this.occupancyByEvent.set(occupancy);

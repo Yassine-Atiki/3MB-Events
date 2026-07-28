@@ -5,19 +5,16 @@ import com.mbevents._mb_events.dto.response.stats.ChartPointResponse;
 import com.mbevents._mb_events.dto.response.stats.EventAuditResponse;
 import com.mbevents._mb_events.dto.response.stats.OrganizerStatsResponse;
 import com.mbevents._mb_events.entity.Event;
-import com.mbevents._mb_events.entity.RefundRequest;
 import com.mbevents._mb_events.entity.Registration;
 import com.mbevents._mb_events.entity.Ticket;
 import com.mbevents._mb_events.entity.TicketType;
 import com.mbevents._mb_events.entity.User;
 import com.mbevents._mb_events.enums.EventStatus;
-import com.mbevents._mb_events.enums.RefundStatus;
 import com.mbevents._mb_events.enums.RegistrationStatus;
 import com.mbevents._mb_events.enums.TicketStatus;
 import com.mbevents._mb_events.enums.UserRole;
 import com.mbevents._mb_events.exception.ResourceNotFoundException;
 import com.mbevents._mb_events.repository.EventRepository;
-import com.mbevents._mb_events.repository.RefundRequestRepository;
 import com.mbevents._mb_events.repository.RegistrationRepository;
 import com.mbevents._mb_events.repository.TicketRepository;
 import com.mbevents._mb_events.repository.UserRepository;
@@ -64,7 +61,6 @@ public class StatsService {
     private final EventRepository eventRepository;
     private final RegistrationRepository registrationRepository;
     private final TicketRepository ticketRepository;
-    private final RefundRequestRepository refundRequestRepository;
     private final UserRepository userRepository;
     private final OwnershipGuard ownershipGuard;
 
@@ -120,17 +116,6 @@ public class StatsService {
                 .map(Registration::getTotalPrice)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        List<RefundRequest> refunds = refundRequestRepository.findByEventId(eventId);
-        long pendingRefunds = refunds.stream()
-                .filter(r -> r.getStatus() == RefundStatus.REQUESTED)
-                .count();
-        List<RefundRequest> processedRefunds = refunds.stream()
-                .filter(r -> r.getStatus() == RefundStatus.PROCESSED || r.getStatus() == RefundStatus.APPROVED)
-                .toList();
-        BigDecimal refundsAmount = processedRefunds.stream()
-                .map(RefundRequest::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
         boolean after = event.getEndAt() != null && Instant.now().isAfter(event.getEndAt());
         String phase = after ? "AFTER" : "BEFORE";
 
@@ -157,11 +142,6 @@ public class StatsService {
                 ? buildBreakdown(attended)
                 : List.of();
 
-        BigDecimal finalRevenue = revenue.subtract(refundsAmount);
-        if (finalRevenue.signum() < 0) {
-            finalRevenue = BigDecimal.ZERO;
-        }
-
         return EventAuditResponse.builder()
                 .eventId(event.getId().toString())
                 .title(event.getTitle())
@@ -176,15 +156,12 @@ public class StatsService {
                 .registrationTrend(trend)
                 .revenueCollected(revenue)
                 .waitlistCount(waitlist.size())
-                .pendingRefundsCount(pendingRefunds)
                 .attendedCount(attendedCount)
                 .attendanceRate(attendanceRate)
                 .noShowCount(noShowCount)
                 .noShowRate(noShowRate)
                 .attendeesByTicketType(attendeesByType)
-                .finalRevenue(finalRevenue)
-                .refundsProcessedAmount(refundsAmount)
-                .refundsProcessedCount(processedRefunds.size())
+                .finalRevenue(revenue)
                 .build();
     }
 

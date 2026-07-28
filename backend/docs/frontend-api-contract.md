@@ -31,11 +31,10 @@ type UserRole = 'PARTICIPANT' | 'ORGANIZER' | 'ADMIN';
 type UserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'PENDING_VERIFICATION';
 type EventStatus = 'BROUILLON' | 'EN_REVISION' | 'PUBLIE' | 'COMPLET' | 'ANNULE' | 'ARCHIVE';
 type EventVisibility = 'PUBLIC' | 'PRIVATE' | 'UNLISTED';
-type RegistrationStatus = 'PENDING' | 'CONFIRMED' | 'WAITLIST' | 'CANCELLED' | 'ATTENDED' | 'REFUNDED';
+type RegistrationStatus = 'PENDING' | 'CONFIRMED' | 'WAITLIST' | 'CANCELLED' | 'ATTENDED';
 type TicketTypeKind = 'STANDARD' | 'VIP' | 'GRATUIT' | 'EARLY_BIRD' | 'GROUPE';
-type TicketStatus = 'VALID' | 'USED' | 'CANCELLED' | 'EXPIRED' | 'REFUNDED';
+type TicketStatus = 'VALID' | 'USED' | 'CANCELLED' | 'EXPIRED';
 type PaymentIntentStatus = 'REQUIRES_PAYMENT' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED';
-type RefundStatus = 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'PROCESSED';
 ```
 
 No `PaymentStatus` — use `PaymentIntentStatus`.
@@ -176,20 +175,6 @@ interface PaymentIntent {
   createdAt: string;
 }
 
-interface RefundRequest {
-  id: string;
-  registrationId: string;
-  userId: string;
-  eventId: string;
-  amount: number;
-  currency: string;
-  reason: string;
-  status: RefundStatus;
-  requestedAt: string;
-  processedAt?: string;
-  adminNote?: string;
-}
-
 interface AuditLogEntry {
   id: string;
   actorUserId: string;
@@ -323,16 +308,6 @@ interface CreatePaymentIntentRequest {
   registrationId: string;
   amount: number;
   currency: string;
-}
-
-interface CreateRefundRequest {
-  registrationId: string;
-  reason: string;
-}
-
-interface RefundSearchParams extends PageRequest {
-  status?: RefundStatus;
-  eventId?: string;
 }
 
 interface AuditLogSearchParams extends PageRequest {
@@ -481,18 +456,6 @@ interface RefreshTokenRow {
 
 ---
 
-## Refunds
-
-| Method | Path | Roles | Notes | Codes |
-|--------|------|-------|-------|-------|
-| POST | `/api/refunds` | Auth owner | 201 | 201, 401/403, 404 |
-| GET | `/api/refunds/me` | Auth | `RefundRequest[]` | 200, 401 |
-| GET | `/api/refunds` | ADMIN, ORGANIZER | ORGANIZER scoped to own events | 200, 401/403 |
-| PATCH | `/api/refunds/:id/approve` | **ADMIN only** | `{ adminNote? }` | 200, 401/403, 404 |
-| PATCH | `/api/refunds/:id/reject` | **ADMIN only** | `{ adminNote? }` | 200, 401/403, 404 |
-
----
-
 ## Admin
 
 | Method | Path | Roles | Notes | Codes |
@@ -527,10 +490,9 @@ interface RefreshTokenRow {
 | Tickets | 3 |
 | Ticket Types | 4 |
 | Payments | 3 |
-| Refunds | 5 |
 | Admin | 4 |
 | Stats | 3 |
-| **Total** | **62** |
+| **Total** | **57** |
 
 ---
 
@@ -542,7 +504,6 @@ interface RefreshTokenRow {
 4. FE silent refresh on 401 via `/auth/refresh` (single-flight).
 5. Payments use `PaymentIntent` / `PaymentIntentStatus` only.
 6. Prefer production ownership checks even where mock was loose.
-7. Refund approve/reject = ADMIN only.
-8. `CreateTicketTypeRequest` includes redundant `eventId` (also in path).
-9. Create routes often return **201**.
-10. REST only — no GraphQL.
+7. `CreateTicketTypeRequest` includes redundant `eventId` (also in path).
+8. Create routes often return **201**.
+9. REST only — no GraphQL.

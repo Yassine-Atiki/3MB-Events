@@ -5,7 +5,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuditLogEntry, PageRequest, PageResponse, User } from '../models';
 
-export type AdminReportType = 'users' | 'events' | 'refunds' | 'audit';
+export type AdminReportType = 'users' | 'events' | 'audit';
 export type AdminReportFormat = 'pdf' | 'excel';
 
 export interface AuditLogSearchParams extends PageRequest {

@@ -51,10 +51,9 @@ public class TicketEmailService {
         Registration registration = loadRegistration(registrationId);
         ownershipGuard.requireEventReadAccess(registration.getEvent());
 
-        if (registration.getStatus() == RegistrationStatus.CANCELLED
-                || registration.getStatus() == RegistrationStatus.REFUNDED) {
+        if (registration.getStatus() == RegistrationStatus.CANCELLED) {
             throw new ValidationException(
-                    "Cannot send tickets for a cancelled or refunded registration",
+                    "Cannot send tickets for a cancelled registration",
                     "INVALID_STATUS");
         }
 
@@ -83,7 +82,6 @@ public class TicketEmailService {
 
         for (Registration registration : registrations) {
             if (registration.getStatus() == RegistrationStatus.CANCELLED
-                    || registration.getStatus() == RegistrationStatus.REFUNDED
                     || registration.getStatus() == RegistrationStatus.PENDING) {
                 skipped++;
                 continue;

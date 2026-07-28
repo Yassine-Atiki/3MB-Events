@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, H
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import {
-  Banknote,
   Bell,
   Building2,
   CalendarDays,
@@ -116,8 +115,7 @@ export class AppShellComponent {
           { label: 'Mes événements', path: '/organisateur/evenements', icon: CalendarDays },
           { label: 'Hôtes', path: '/organisateur/hotes', icon: UserCheck },
           { label: 'Lieux', path: '/organisateur/lieux', icon: Building2 },
-          { label: 'Catégories', path: '/organisateur/categories', icon: FolderTree },
-          { label: 'Remboursements', path: '/organisateur/remboursements', icon: Banknote }
+          { label: 'Catégories', path: '/organisateur/categories', icon: FolderTree }
         ];
       case 'ADMIN':
         return [

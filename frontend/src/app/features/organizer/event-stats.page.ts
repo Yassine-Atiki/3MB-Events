@@ -4,7 +4,6 @@ import { RouterLink } from '@angular/router';
 import {
   ArrowLeft,
   BarChart3,
-  ClipboardList,
   Download,
   FileSpreadsheet,
   FileText,
@@ -142,8 +141,8 @@ interface CompositionRow {
                 <p class="organizer-stat-kpi-value">{{ audit()!.noShowCount }}</p>
               </article>
               <article class="organizer-stat-kpi" style="--stat-kpi-accent: #F59E0B">
-                <p class="organizer-stat-kpi-label">Revenus nets</p>
-                <p class="organizer-stat-kpi-value">{{ formatAmount(audit()!.finalRevenue) }}</p>
+                <p class="organizer-stat-kpi-label">Revenus</p>
+                <p class="organizer-stat-kpi-value">{{ formatAmount(audit()!.revenueCollected) }}</p>
               </article>
               <article class="organizer-stat-kpi" style="--stat-kpi-accent: #3B82F6">
                 <p class="organizer-stat-kpi-label">Taux de présence</p>
@@ -226,9 +225,9 @@ interface CompositionRow {
                   </p>
                 </div>
                 <div class="rounded-xl border border-hairline bg-organizer-bg/50 px-3 py-2">
-                  <p class="text-[10px] font-semibold uppercase tracking-wide text-text-secondary">Remboursements</p>
+                  <p class="text-[10px] font-semibold uppercase tracking-wide text-text-secondary">Liste d'attente</p>
                   <p class="mt-1 font-mono text-sm font-bold tabular-nums text-[#F59E0B]">
-                    {{ audit()!.pendingRefundsCount }} en attente
+                    {{ audit()!.waitlistCount }}
                   </p>
                 </div>
               }
@@ -340,45 +339,28 @@ interface CompositionRow {
             <p class="organizer-panel-eyebrow">Finance</p>
             <h2 class="organizer-panel-title">{{ isAfter() ? 'Bilan financier' : 'Revenus collectés' }}</h2>
             <p class="organizer-panel-subtitle">
-              {{ isAfter() ? 'Encaissements nets après remboursements' : 'Montant cumulé à ce jour' }}
+              {{ isAfter() ? 'Revenus encaissés sur l’événement' : 'Montant cumulé à ce jour' }}
             </p>
             <div class="mt-5 grid gap-3 sm:grid-cols-2">
               <div class="rounded-xl border border-hairline bg-organizer-bg/50 p-4">
                 <div class="flex items-center gap-2 text-text-secondary">
                   <lucide-angular [img]="icons.Wallet" [size]="15"></lucide-angular>
-                  <span class="text-[10px] font-semibold uppercase tracking-wide">
-                    {{ isAfter() ? 'Revenus bruts' : 'Revenus' }}
-                  </span>
+                  <span class="text-[10px] font-semibold uppercase tracking-wide">Revenus</span>
                 </div>
                 <p class="mt-2 font-mono text-xl font-bold tabular-nums text-[#F59E0B]">
                   {{ formatAmount(audit()!.revenueCollected) }}
                 </p>
               </div>
-              @if (isAfter()) {
-                <div class="rounded-xl border border-hairline bg-organizer-bg/50 p-4">
-                  <div class="flex items-center gap-2 text-text-secondary">
-                    <lucide-angular [img]="icons.ClipboardList" [size]="15"></lucide-angular>
-                    <span class="text-[10px] font-semibold uppercase tracking-wide">Remboursés</span>
-                  </div>
-                  <p class="mt-2 font-mono text-xl font-bold tabular-nums text-[#F43F5E]">
-                    {{ formatAmount(audit()!.refundsProcessedAmount) }}
-                  </p>
-                  <p class="mt-1 text-xs text-text-secondary">
-                    {{ audit()!.refundsProcessedCount }} traitement(s)
-                  </p>
+              <div class="rounded-xl border border-hairline bg-organizer-bg/50 p-4">
+                <div class="flex items-center gap-2 text-text-secondary">
+                  <lucide-angular [img]="icons.Users" [size]="15"></lucide-angular>
+                  <span class="text-[10px] font-semibold uppercase tracking-wide">Capacité</span>
                 </div>
-              } @else {
-                <div class="rounded-xl border border-hairline bg-organizer-bg/50 p-4">
-                  <div class="flex items-center gap-2 text-text-secondary">
-                    <lucide-angular [img]="icons.Users" [size]="15"></lucide-angular>
-                    <span class="text-[10px] font-semibold uppercase tracking-wide">Capacité</span>
-                  </div>
-                  <p class="mt-2 font-mono text-xl font-bold tabular-nums text-text-primary">
-                    {{ audit()!.capacity }}
-                  </p>
-                  <p class="mt-1 text-xs text-text-secondary">places ouvertes</p>
-                </div>
-              }
+                <p class="mt-2 font-mono text-xl font-bold tabular-nums text-text-primary">
+                  {{ audit()!.capacity }}
+                </p>
+                <p class="mt-1 text-xs text-text-secondary">places ouvertes</p>
+              </div>
             </div>
 
             @if (isAfter()) {
@@ -429,8 +411,7 @@ export class EventStatsPage {
     Download,
     FileSpreadsheet,
     FileText,
-    Wallet,
-    ClipboardList
+    Wallet
   };
   protected readonly Math = Math;
   protected readonly formatOptions = FORMAT_OPTIONS;

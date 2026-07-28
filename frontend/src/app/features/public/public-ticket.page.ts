@@ -134,8 +134,7 @@ export class PublicTicketPage implements OnInit {
       VALID: 'Valide',
       USED: 'Utilisé',
       CANCELLED: 'Annulé',
-      EXPIRED: 'Expiré',
-      REFUNDED: 'Remboursé'
+      EXPIRED: 'Expiré'
     };
     return map[status] ?? status;
   }

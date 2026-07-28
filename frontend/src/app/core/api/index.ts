@@ -7,7 +7,6 @@ export * from './registration.service';
 export * from './public-registration.service';
 export * from './ticket.service';
 export * from './payment.service';
-export * from './refund.service';
 export * from './admin.service';
 export * from './stats.service';
 export * from './nominatim.service';

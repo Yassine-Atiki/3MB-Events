@@ -590,7 +590,7 @@ export class EventRegistrationsPage {
   }
 
   protected canChangeTicketType(registration: Registration): boolean {
-    return registration.status !== 'CANCELLED' && registration.status !== 'REFUNDED';
+    return registration.status !== 'CANCELLED';
   }
 
   protected changeTicketTypeInline(registration: Registration, ticketTypeId: string): void {

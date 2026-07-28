@@ -4,6 +4,5 @@ public enum TicketStatus {
     VALID,
     USED,
     CANCELLED,
-    EXPIRED,
-    REFUNDED
+    EXPIRED
 }

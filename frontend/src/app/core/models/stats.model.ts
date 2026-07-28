@@ -44,13 +44,10 @@ export interface EventAudit {
   registrationTrend: ChartPoint[];
   revenueCollected: number;
   waitlistCount: number;
-  pendingRefundsCount: number;
   attendedCount: number;
   attendanceRate: number;
   noShowCount: number;
   noShowRate: number;
   attendeesByTicketType: EventAuditBreakdown[];
   finalRevenue: number;
-  refundsProcessedAmount: number;
-  refundsProcessedCount: number;
 }

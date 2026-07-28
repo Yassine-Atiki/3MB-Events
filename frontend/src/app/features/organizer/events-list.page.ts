@@ -18,7 +18,6 @@ import {
 import { debounceTime, startWith } from 'rxjs';
 
 import { EventService } from '../../core/api/event.service';
-import { RefundService } from '../../core/api/refund.service';
 import { AuthStore } from '../../core/auth/auth.store';
 import { Event } from '../../core/models';
 import { eventFunctionalStatus } from '../../shared/organizer/functional-status';
@@ -533,7 +532,6 @@ interface AttentionTile extends EventUrgency {
 export class OrganizerEventsListPage {
   private readonly fb = inject(FormBuilder);
   private readonly eventService = inject(EventService);
-  private readonly refundService = inject(RefundService);
   private readonly occupancyService = inject(OccupancyService);
   private readonly authStore = inject(AuthStore);
   private readonly toast = inject(ToastService);
@@ -556,7 +554,6 @@ export class OrganizerEventsListPage {
   protected readonly loading = signal(true);
   protected readonly events = signal<Event[]>([]);
   protected readonly occupancy = signal<Record<string, number>>({});
-  protected readonly pendingRefundEventIds = signal<Set<string>>(new Set());
   protected readonly view = signal<ViewMode>('wall');
   protected readonly deletingId = signal<string | null>(null);
 
@@ -590,15 +587,14 @@ export class OrganizerEventsListPage {
     return Number.isFinite(endAt) && endAt < Date.now();
   };
 
-  protected readonly attentionTiles = computed<AttentionTile[]>(() => {
-    const refundIds = this.pendingRefundEventIds();
-    return this.ranked()
+  protected readonly attentionTiles = computed<AttentionTile[]>(() =>
+    this.ranked()
       .filter((item) => !this.isQuiet(item))
-      .map((item) => ({ item, reason: this.attentionReason(item, refundIds) }))
+      .map((item) => ({ item, reason: this.attentionReason(item) }))
       .filter((x) => x.reason !== '')
       .slice(0, 2)
-      .map(({ item, reason }) => ({ ...item, reason }));
-  });
+      .map(({ item, reason }) => ({ ...item, reason }))
+  );
 
   protected readonly activeTiles = computed<EventUrgency[]>(() => {
     // Include all non-quiet events here so published upcoming events always appear,
@@ -630,11 +626,6 @@ export class OrganizerEventsListPage {
         this.events.set([]);
         this.loading.set(false);
       }
-    });
-
-    this.refundService.search({ page: 0, size: 200 }).subscribe((res) => {
-      const ids = new Set(res.content.filter((r) => r.status === 'REQUESTED').map((r) => r.eventId));
-      this.pendingRefundEventIds.set(ids);
     });
   }
 
@@ -707,9 +698,8 @@ export class OrganizerEventsListPage {
     return new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short' }).format(new Date(iso));
   }
 
-  private attentionReason(item: EventUrgency, refundIds: Set<string>): string {
+  private attentionReason(item: EventUrgency): string {
     if (item.event.status === 'EN_REVISION') return 'En révision';
-    if (refundIds.has(item.event.id)) return 'Remboursements';
     if (item.fillRatio >= 0.85 && item.event.capacity > 0) return 'Presque complet';
     return '';
   }

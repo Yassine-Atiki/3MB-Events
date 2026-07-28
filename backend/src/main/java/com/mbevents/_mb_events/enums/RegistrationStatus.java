@@ -5,6 +5,5 @@ public enum RegistrationStatus {
     CONFIRMED,
     WAITLIST,
     CANCELLED,
-    ATTENDED,
-    REFUNDED
+    ATTENDED
 }

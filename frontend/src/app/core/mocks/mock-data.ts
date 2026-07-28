@@ -8,7 +8,6 @@ import {
   EventStatus,
   OrganizerStats,
   PaymentIntent,
-  RefundRequest,
   Registration,
   Ticket,
   TicketType,
@@ -977,7 +976,7 @@ export const mockRegistrations: Registration[] = [
     id: 'reg-6',
     eventId: EVT_SOIREE_JAZZ.id,
     ticketTypeId: `${EVT_SOIREE_JAZZ.id}-tt-2`,
-    status: 'REFUNDED',
+    status: 'CANCELLED',
     quantity: 1,
     totalPrice: Math.round(EVT_SOIREE_JAZZ.priceFrom * 2.2),
     currency: 'MAD',
@@ -1125,7 +1124,7 @@ export const mockTickets: Ticket[] = [
     participantFirstName: 'Nadia',
     participantLastName: 'Zerouali',
     participantEmail: 'nadia.zerouali@example.com',
-    status: 'REFUNDED',
+    status: 'CANCELLED',
     qrCode: `QR-${EVT_SOIREE_JAZZ.id}-REG6-1-P7Q8R9`,
     issuedAt: daysAgo(20)
   },
@@ -1183,56 +1182,6 @@ export const mockPaymentIntents: PaymentIntent[] = [
 ];
 
 /* -------------------------------------------------------------------------- */
-/* Refund requests                                                            */
-/* -------------------------------------------------------------------------- */
-
-export const mockRefunds: RefundRequest[] = [
-  {
-    id: 'refund-1',
-    registrationId: 'reg-6',
-    participantFirstName: 'Nadia',
-    participantLastName: 'Zerouali',
-    participantEmail: 'nadia.zerouali@example.com',
-    eventId: EVT_SOIREE_JAZZ.id,
-    amount: Math.round(EVT_SOIREE_JAZZ.priceFrom * 2.2),
-    currency: 'MAD',
-    reason: 'Empêchement de dernière minute.',
-    status: 'PROCESSED',
-    requestedAt: daysAgo(6),
-    processedAt: daysAgo(5),
-    adminNote: 'Remboursement traité suite à demande justifiée.'
-  },
-  {
-    id: 'refund-2',
-    registrationId: 'reg-5',
-    participantFirstName: 'Hamza',
-    participantLastName: 'Berrada',
-    participantEmail: 'hamza.berrada@example.com',
-    eventId: EVT_ATELIER_PHOTO.id,
-    amount: EVT_ATELIER_PHOTO.priceFrom,
-    currency: 'MAD',
-    reason: "Conflit d'agenda.",
-    status: 'REQUESTED',
-    requestedAt: daysAgo(2)
-  },
-  {
-    id: 'refund-3',
-    registrationId: 'reg-10',
-    participantFirstName: 'Karim',
-    participantLastName: 'Mouline',
-    participantEmail: 'karim.mouline@example.com',
-    eventId: EVT_GALA.id,
-    amount: EVT_GALA.priceFrom,
-    currency: 'MAD',
-    reason: 'Changement de programme.',
-    status: 'REJECTED',
-    requestedAt: daysAgo(14),
-    processedAt: daysAgo(12),
-    adminNote: 'Délai de remboursement dépassé.'
-  }
-];
-
-/* -------------------------------------------------------------------------- */
 /* Audit log                                                                  */
 /* -------------------------------------------------------------------------- */
 
@@ -1264,24 +1213,6 @@ export const mockAuditLogs: AuditLogEntry[] = [
     targetType: 'Event',
     targetId: EVT_IA.id,
     createdAt: daysAgo(50)
-  },
-  {
-    id: 'audit-4',
-    actorUserId: 'usr-admin',
-    actorName: 'Amine Tazi',
-    action: 'REFUND_PROCESSED',
-    targetType: 'RefundRequest',
-    targetId: 'refund-1',
-    createdAt: daysAgo(5)
-  },
-  {
-    id: 'audit-5',
-    actorUserId: 'usr-admin',
-    actorName: 'Amine Tazi',
-    action: 'REFUND_REJECTED',
-    targetType: 'RefundRequest',
-    targetId: 'refund-3',
-    createdAt: daysAgo(12)
   },
   {
     id: 'audit-6',
@@ -1345,10 +1276,6 @@ export function findTicketById(id: string): Ticket | undefined {
 
 export function findTicketByQrCode(qrCode: string): Ticket | undefined {
   return mockTickets.find((ticket) => ticket.qrCode === qrCode);
-}
-
-export function findRefundById(id: string): RefundRequest | undefined {
-  return mockRefunds.find((refund) => refund.id === id);
 }
 
 export function getCategoriesWithCounts(): Category[] {
@@ -1532,10 +1459,6 @@ export function computeEventAudit(eventId: string): EventAudit {
     .sort((a, b) => b.quantity - a.quantity);
 
   const revenueCollected = paid.reduce((sum, reg) => sum + reg.totalPrice, 0);
-  const refunds = mockRefunds.filter((r) => r.eventId === eventId);
-  const pendingRefundsCount = refunds.filter((r) => r.status === 'REQUESTED').length;
-  const processed = refunds.filter((r) => r.status === 'PROCESSED' || r.status === 'APPROVED');
-  const refundsProcessedAmount = processed.reduce((sum, r) => sum + r.amount, 0);
 
   const after = new Date(event.endAt).getTime() < Date.now();
   const eligible = all.filter(
@@ -1587,7 +1510,6 @@ export function computeEventAudit(eventId: string): EventAudit {
     registrationTrend,
     revenueCollected,
     waitlistCount: waitlist.length,
-    pendingRefundsCount,
     attendedCount: attended.length,
     attendanceRate: Math.round((attended.length * 1000) / denom) / 10,
     noShowCount: noShow.length,
@@ -1602,9 +1524,7 @@ export function computeEventAudit(eventId: string): EventAudit {
           }))
           .sort((a, b) => b.quantity - a.quantity)
       : [],
-    finalRevenue: Math.max(0, revenueCollected - refundsProcessedAmount),
-    refundsProcessedAmount,
-    refundsProcessedCount: processed.length
+    finalRevenue: revenueCollected
   };
 }
 

@@ -26,15 +26,7 @@ const REGISTRATION_STATUS_MAP: Record<string, FunctionalStatusConfig> = {
   CONFIRMED: { label: 'Confirmé', tone: 'confirmed' },
   WAITLIST: { label: "Liste d'attente", tone: 'pending' },
   CANCELLED: { label: 'Annulé', tone: 'cancelled' },
-  ATTENDED: { label: 'Présent', tone: 'confirmed' },
-  REFUNDED: { label: 'Remboursé', tone: 'draft' }
-};
-
-const REFUND_STATUS_MAP: Record<string, FunctionalStatusConfig> = {
-  REQUESTED: { label: 'En cours de traitement', tone: 'pending' },
-  APPROVED: { label: 'Approuvée', tone: 'confirmed' },
-  REJECTED: { label: 'Rejetée', tone: 'cancelled' },
-  PROCESSED: { label: 'Remboursée', tone: 'confirmed' }
+  ATTENDED: { label: 'Présent', tone: 'confirmed' }
 };
 
 export function eventFunctionalStatus(status: string): FunctionalStatusConfig {
@@ -43,10 +35,6 @@ export function eventFunctionalStatus(status: string): FunctionalStatusConfig {
 
 export function registrationFunctionalStatus(status: string): FunctionalStatusConfig {
   return REGISTRATION_STATUS_MAP[status] ?? { label: status, tone: 'draft' };
-}
-
-export function refundFunctionalStatus(status: string): FunctionalStatusConfig {
-  return REFUND_STATUS_MAP[status] ?? { label: status, tone: 'draft' };
 }
 
 export function statusColor(tone: FunctionalStatusTone): string {

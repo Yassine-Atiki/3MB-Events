@@ -15,7 +15,7 @@ export interface TicketType {
   description?: string;
 }
 
-export type TicketStatus = 'VALID' | 'USED' | 'CANCELLED' | 'EXPIRED' | 'REFUNDED';
+export type TicketStatus = 'VALID' | 'USED' | 'CANCELLED' | 'EXPIRED';
 
 export interface Ticket {
   id: string;

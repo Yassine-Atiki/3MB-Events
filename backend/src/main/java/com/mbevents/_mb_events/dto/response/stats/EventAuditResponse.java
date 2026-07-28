@@ -22,15 +22,12 @@ public record EventAuditResponse(
         List<ChartPointResponse> registrationTrend,
         BigDecimal revenueCollected,
         long waitlistCount,
-        long pendingRefundsCount,
         long attendedCount,
         double attendanceRate,
         long noShowCount,
         double noShowRate,
         List<BreakdownItem> attendeesByTicketType,
-        BigDecimal finalRevenue,
-        BigDecimal refundsProcessedAmount,
-        long refundsProcessedCount
+        BigDecimal finalRevenue
 ) {
     @Builder
     public record BreakdownItem(String ticketTypeId, String ticketTypeName, long count, long quantity) {

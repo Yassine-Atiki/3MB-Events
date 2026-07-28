@@ -19,7 +19,6 @@ import com.mbevents._mb_events.mapper.EventMapper;
 import com.mbevents._mb_events.repository.CategoryRepository;
 import com.mbevents._mb_events.repository.EventRepository;
 import com.mbevents._mb_events.repository.PaymentIntentRepository;
-import com.mbevents._mb_events.repository.RefundRequestRepository;
 import com.mbevents._mb_events.repository.RegistrationRepository;
 import com.mbevents._mb_events.repository.TicketRepository;
 import com.mbevents._mb_events.repository.TicketTypeRepository;
@@ -55,7 +54,6 @@ public class EventService {
     private final TicketRepository ticketRepository;
     private final TicketTypeRepository ticketTypeRepository;
     private final PaymentIntentRepository paymentIntentRepository;
-    private final RefundRequestRepository refundRequestRepository;
     private final EventMapper eventMapper;
     private final SlugGenerator slugGenerator;
     private final OwnershipGuard ownershipGuard;
@@ -215,12 +213,10 @@ public class EventService {
 
         List<Registration> registrations = registrationRepository.findByEventId(id);
         for (Registration registration : registrations) {
-            refundRequestRepository.deleteByRegistrationId(registration.getId());
             paymentIntentRepository.deleteByRegistrationId(registration.getId());
             ticketRepository.deleteByRegistrationId(registration.getId());
         }
 
-        refundRequestRepository.deleteByEventId(id);
         ticketRepository.deleteByEventId(id);
         registrationRepository.deleteByEventId(id);
         ticketTypeRepository.deleteByEventId(id);

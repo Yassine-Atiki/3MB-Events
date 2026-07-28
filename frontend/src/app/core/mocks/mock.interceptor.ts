@@ -14,7 +14,6 @@ import type { TwoFactorChallenge } from '../api/auth.service';
 import { CreateCategoryRequest, UpdateCategoryRequest } from '../api/category.service';
 import { CreateEventRequest, UpdateEventRequest } from '../api/event.service';
 import { CreatePaymentIntentRequest } from '../api/payment.service';
-import { CreateRefundRequest, RefundSearchParams } from '../api/refund.service';
 import { CreateRegistrationRequest } from '../api/registration.service';
 import { CreateTicketTypeRequest, UpdateTicketTypeRequest } from '../api/ticket.service';
 import { UpdateProfileRequest } from '../api/user.service';
@@ -28,8 +27,6 @@ import {
   OrganizerStats,
   PageResponse,
   PaymentIntent,
-  RefundRequest,
-  RefundStatus,
   Registration,
   RegistrationStatus,
   Ticket,
@@ -50,7 +47,6 @@ import {
   findCredentialByUserId,
   findEventById,
   findEventBySlug,
-  findRefundById,
   findRegistrationById,
   findTicketById,
   findTicketByQrCode,
@@ -64,7 +60,6 @@ import {
   mockCategories,
   mockEvents,
   mockPaymentIntents,
-  mockRefunds,
   mockRefreshTokens,
   mockRegistrations,
   mockTicketTypes,
@@ -856,11 +851,6 @@ function handleDeleteEvent(ctx: RouteContext): null {
   const registrationIds = new Set(
     mockRegistrations.filter((registration) => registration.eventId === eventId).map((r) => r.id)
   );
-  for (let i = mockRefunds.length - 1; i >= 0; i--) {
-    if (mockRefunds[i].eventId === eventId || registrationIds.has(mockRefunds[i].registrationId)) {
-      mockRefunds.splice(i, 1);
-    }
-  }
   for (let i = mockPaymentIntents.length - 1; i >= 0; i--) {
     if (registrationIds.has(mockPaymentIntents[i].registrationId)) {
       mockPaymentIntents.splice(i, 1);
@@ -1138,8 +1128,7 @@ function handlePublicRegister(ctx: RouteContext): Registration & { checkoutUrl?:
     (registration) =>
       registration.eventId === event.id &&
       registration.participantEmail.toLowerCase() === email &&
-      registration.status !== 'CANCELLED' &&
-      registration.status !== 'REFUNDED'
+      registration.status !== 'CANCELLED'
   );
   if (alreadyRegistered) {
     throw new MockApiError(
@@ -1280,8 +1269,7 @@ function handleCreateRegistration(ctx: RouteContext): Registration {
     (registration) =>
       registration.eventId === event.id &&
       registration.participantEmail.toLowerCase() === email &&
-      registration.status !== 'CANCELLED' &&
-      registration.status !== 'REFUNDED'
+      registration.status !== 'CANCELLED'
   );
   if (alreadyRegistered) {
     throw new MockApiError(
@@ -1401,7 +1389,7 @@ function handleSendRegistrationTicket(ctx: RouteContext): { sent: number; skippe
   if (!registration) {
     throw new MockApiError(404, 'Inscription introuvable.');
   }
-  if (registration.status === 'CANCELLED' || registration.status === 'REFUNDED') {
+  if (registration.status === 'CANCELLED') {
     throw new MockApiError(400, 'Inscription non éligible.', 'INVALID_STATUS');
   }
   const hasValid = mockTickets.some(
@@ -1429,7 +1417,6 @@ function handleSendEventTickets(ctx: RouteContext): { sent: number; skipped: num
   for (const registration of regs) {
     if (
       registration.status === 'CANCELLED' ||
-      registration.status === 'REFUNDED' ||
       registration.status === 'PENDING'
     ) {
       skipped++;
@@ -1689,96 +1676,6 @@ function handleConfirmPaymentIntent(ctx: RouteContext): PaymentIntent {
 }
 
 /* -------------------------------------------------------------------------- */
-/* REFUNDS                                                                    */
-/* -------------------------------------------------------------------------- */
-
-function handleCreateRefund(ctx: RouteContext): RefundRequest {
-  const user = requireRole(ctx.currentUser, ['ORGANIZER']);
-  const payload = ctx.body as CreateRefundRequest;
-  const registration = findRegistrationById(payload.registrationId);
-  if (!registration) {
-    throw new MockApiError(404, 'Inscription introuvable.');
-  }
-  const event = findEventById(registration.eventId);
-  if (!event || event.organizerId !== user.id) {
-    throw new MockApiError(403, 'Accès refusé à cet événement.');
-  }
-  const refund: RefundRequest = {
-    id: generateId('rfd'),
-    registrationId: registration.id,
-    participantFirstName: registration.participantFirstName,
-    participantLastName: registration.participantLastName,
-    participantEmail: registration.participantEmail,
-    eventId: registration.eventId,
-    amount: registration.totalPrice,
-    currency: registration.currency,
-    reason: payload.reason,
-    status: 'REQUESTED',
-    requestedAt: new Date().toISOString()
-  };
-  mockRefunds.push(refund);
-  return refund;
-}
-
-function handleSearchRefunds(ctx: RouteContext): PageResponse<RefundRequest> {
-  const user = requireRole(ctx.currentUser, ['ORGANIZER']);
-  const page = queryNumber(ctx.query, 'page', 0);
-  const size = queryNumber(ctx.query, 'size', 20);
-  const status = ctx.query.get('status') as RefundStatus | null;
-  const eventId = ctx.query.get('eventId');
-
-  const organizerEventIds = new Set(
-    mockEvents.filter((event) => event.organizerId === user.id).map((event) => event.id)
-  );
-  let results = mockRefunds.filter((refund) => organizerEventIds.has(refund.eventId));
-  if (status) {
-    results = results.filter((refund) => refund.status === status);
-  }
-  if (eventId) {
-    results = results.filter((refund) => refund.eventId === eventId);
-  }
-  results.sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
-  return paginate(results, page, size);
-}
-
-function handleApproveRefund(ctx: RouteContext): RefundRequest {
-  const user = requireRole(ctx.currentUser, ['ORGANIZER']);
-  const refund = findRefundById(ctx.params['id']);
-  if (!refund) {
-    throw new MockApiError(404, 'Demande de remboursement introuvable.');
-  }
-  const event = findEventById(refund.eventId);
-  if (!event || event.organizerId !== user.id) {
-    throw new MockApiError(403, 'Accès refusé à cet événement.');
-  }
-  refund.status = 'APPROVED';
-  refund.processedAt = new Date().toISOString();
-  refund.adminNote = (ctx.body as { adminNote?: string } | null)?.adminNote;
-  const registration = findRegistrationById(refund.registrationId);
-  if (registration) {
-    registration.status = 'REFUNDED';
-    registration.updatedAt = new Date().toISOString();
-  }
-  return refund;
-}
-
-function handleRejectRefund(ctx: RouteContext): RefundRequest {
-  const user = requireRole(ctx.currentUser, ['ORGANIZER']);
-  const refund = findRefundById(ctx.params['id']);
-  if (!refund) {
-    throw new MockApiError(404, 'Demande de remboursement introuvable.');
-  }
-  const event = findEventById(refund.eventId);
-  if (!event || event.organizerId !== user.id) {
-    throw new MockApiError(403, 'Accès refusé à cet événement.');
-  }
-  refund.status = 'REJECTED';
-  refund.processedAt = new Date().toISOString();
-  refund.adminNote = (ctx.body as { adminNote?: string } | null)?.adminNote;
-  return refund;
-}
-
-/* -------------------------------------------------------------------------- */
 /* ADMIN                                                                      */
 /* -------------------------------------------------------------------------- */
 
@@ -1980,12 +1877,6 @@ const routes: MockRoute[] = [
   { method: 'POST', pattern: '/payments/intents', status: 201, handler: handleCreatePaymentIntent },
   { method: 'GET', pattern: '/payments/intents/:id', handler: handleGetPaymentIntent },
   { method: 'POST', pattern: '/payments/intents/:id/confirm', handler: handleConfirmPaymentIntent },
-
-  // REFUNDS
-  { method: 'PATCH', pattern: '/refunds/:id/approve', handler: handleApproveRefund },
-  { method: 'PATCH', pattern: '/refunds/:id/reject', handler: handleRejectRefund },
-  { method: 'GET', pattern: '/refunds', handler: handleSearchRefunds },
-  { method: 'POST', pattern: '/refunds', status: 201, handler: handleCreateRefund },
 
   // ADMIN
   { method: 'GET', pattern: '/admin/audit-logs', handler: handleGetAuditLogs },

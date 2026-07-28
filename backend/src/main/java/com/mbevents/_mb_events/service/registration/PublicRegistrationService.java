@@ -36,7 +36,7 @@ import java.util.UUID;
 public class PublicRegistrationService {
 
     private static final EnumSet<RegistrationStatus> INACTIVE_STATUSES =
-            EnumSet.of(RegistrationStatus.CANCELLED, RegistrationStatus.REFUNDED);
+            EnumSet.of(RegistrationStatus.CANCELLED);
 
     private final EventRepository eventRepository;
     private final RegistrationRepository registrationRepository;

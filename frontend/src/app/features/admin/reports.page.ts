@@ -2,7 +2,6 @@ import { HttpResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
-  Banknote,
   CalendarDays,
   Download,
   FileSpreadsheet,
@@ -15,7 +14,6 @@ import { catchError, forkJoin, of } from 'rxjs';
 
 import { AdminReportFormat, AdminReportType, AdminService } from '../../core/api/admin.service';
 import { EventService } from '../../core/api/event.service';
-import { RefundService } from '../../core/api/refund.service';
 import { StatsService } from '../../core/api/stats.service';
 import { UserService } from '../../core/api/user.service';
 import { AdminStats, ChartPoint } from '../../core/models';
@@ -29,7 +27,6 @@ import { ToastService } from '../../shared/ui/toast/toast.service';
 interface ReportCounts {
   users: number;
   events: number;
-  refunds: number;
   audit: number;
 }
 
@@ -118,7 +115,7 @@ function triggerBrowserDownload(blob: Blob, filename: string): void {
           </div>
           <h1 class="text-2xl font-bold tracking-tight text-text-primary sm:text-3xl">Rapports</h1>
           <p class="mt-1 max-w-2xl text-sm text-text-secondary">
-            Générez des exports PDF ou Excel de l'activité plateforme — utilisateurs, événements, remboursements et journal d'audit.
+            Générez des exports PDF ou Excel de l'activité plateforme — utilisateurs, événements et journal d'audit.
           </p>
         </div>
         <div class="rounded-full border border-brand-teal/20 bg-brand-teal/10 px-4 py-2 font-mono text-sm font-semibold tabular-nums text-brand-teal-dark">
@@ -280,7 +277,6 @@ function triggerBrowserDownload(blob: Blob, filename: string): void {
 export class AdminReportsPage {
   private readonly userService = inject(UserService);
   private readonly eventService = inject(EventService);
-  private readonly refundService = inject(RefundService);
   private readonly adminService = inject(AdminService);
   private readonly statsService = inject(StatsService);
   private readonly toast = inject(ToastService);
@@ -290,7 +286,6 @@ export class AdminReportsPage {
     FileSpreadsheet,
     Users,
     CalendarDays,
-    Banknote,
     ScrollText,
     Download
   };
@@ -316,14 +311,6 @@ export class AdminReportsPage {
       icon: CalendarDays
     },
     {
-      id: 'refunds',
-      code: 'RFD-01',
-      title: 'Remboursements',
-      description: 'Historique des demandes de remboursement traitées par les organisateurs.',
-      accent: '#F59E0B',
-      icon: Banknote
-    },
-    {
       id: 'audit',
       code: 'AUD-01',
       title: "Journal d'audit",
@@ -334,7 +321,7 @@ export class AdminReportsPage {
   ];
 
   protected readonly loading = signal(true);
-  protected readonly counts = signal<ReportCounts>({ users: 0, events: 0, refunds: 0, audit: 0 });
+  protected readonly counts = signal<ReportCounts>({ users: 0, events: 0, audit: 0 });
   protected readonly stats = signal<AdminStats | null>(null);
   protected readonly formats = signal<Record<string, AdminReportFormat | undefined>>({});
   protected readonly loadingId = signal<string | null>(null);
@@ -342,7 +329,7 @@ export class AdminReportsPage {
 
   protected readonly totalRecords = computed(() => {
     const counts = this.counts();
-    return counts.users + counts.events + counts.refunds + counts.audit;
+    return counts.users + counts.events + counts.audit;
   });
 
   protected readonly recordChart = computed<ChartPoint[]>(() => {
@@ -350,7 +337,6 @@ export class AdminReportsPage {
     return [
       { label: 'Utilisateurs', value: counts.users },
       { label: 'Événements', value: counts.events },
-      { label: 'Remboursements', value: counts.refunds },
       { label: 'Audit', value: counts.audit }
     ].filter((point) => point.value > 0);
   });
@@ -435,14 +421,12 @@ export class AdminReportsPage {
     forkJoin({
       users: this.userService.search({ page: 0, size: 1 }).pipe(catchError(() => of(null))),
       events: this.eventService.search({ page: 0, size: 1 }).pipe(catchError(() => of(null))),
-      refunds: this.refundService.search({ page: 0, size: 1 }).pipe(catchError(() => of(null))),
       audit: this.adminService.getAuditLogs({ page: 0, size: 1 }).pipe(catchError(() => of(null))),
       stats: this.statsService.getAdminStats().pipe(catchError(() => of(null)))
-    }).subscribe(({ users, events, refunds, audit, stats }) => {
+    }).subscribe(({ users, events, audit, stats }) => {
       this.counts.set({
         users: users?.totalElements ?? 0,
         events: events?.totalElements ?? 0,
-        refunds: refunds?.totalElements ?? 0,
         audit: audit?.totalElements ?? 0
       });
       this.stats.set(stats);

@@ -50,8 +50,7 @@ function summaryRows(audit: EventAudit, exportedAt: string): (string | number)[]
     ['Places réservées', audit.registeredQuantity],
     ['Taux d’occupation (%)', audit.occupancyRate],
     ['Revenus collectés (MAD)', audit.revenueCollected],
-    ['Liste d’attente', audit.waitlistCount],
-    ['Remboursements en attente', audit.pendingRefundsCount]
+    ['Liste d’attente', audit.waitlistCount]
   ];
 
   if (audit.phase === 'AFTER') {
@@ -61,9 +60,7 @@ function summaryRows(audit: EventAudit, exportedAt: string): (string | number)[]
       ['Taux de présence (%)', audit.attendanceRate],
       ['No-shows', audit.noShowCount],
       ['Taux de no-show (%)', audit.noShowRate],
-      ['Revenus nets (MAD)', audit.finalRevenue],
-      ['Remboursements traités (MAD)', audit.refundsProcessedAmount],
-      ['Nb remboursements traités', audit.refundsProcessedCount]
+      ['Revenus (MAD)', audit.revenueCollected]
     );
   }
 

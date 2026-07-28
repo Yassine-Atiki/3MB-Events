@@ -207,7 +207,7 @@ public class TicketService {
 
     /**
      * Invalidate scannable tickets for a cancelled registration.
-     * Leaves USED / REFUNDED / already CANCELLED tickets unchanged.
+     * Leaves USED / already CANCELLED tickets unchanged.
      */
     @Transactional
     public void cancelTicketsForRegistration(Registration registration) {
@@ -315,7 +315,6 @@ public class TicketService {
             case VALID -> "Votre billet est valide. Présentez-le à l'entrée.";
             case USED -> "Ce billet a déjà été utilisé pour entrer.";
             case CANCELLED -> "Ce billet a été annulé.";
-            case REFUNDED -> "Ce billet a été remboursé.";
             case EXPIRED -> "Ce billet a expiré.";
         };
     }
@@ -325,7 +324,6 @@ public class TicketService {
             case VALID -> "Billet valide — prêt à être scanné à l'entrée.";
             case USED -> "Billet déjà scanné.";
             case CANCELLED -> "Billet annulé — entrée refusée.";
-            case REFUNDED -> "Billet remboursé — entrée refusée.";
             case EXPIRED -> "Billet expiré — entrée refusée.";
         };
     }

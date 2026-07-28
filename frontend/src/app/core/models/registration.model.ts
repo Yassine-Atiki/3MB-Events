@@ -3,8 +3,7 @@ export type RegistrationStatus =
   | 'CONFIRMED'
   | 'WAITLIST'
   | 'CANCELLED'
-  | 'ATTENDED'
-  | 'REFUNDED';
+  | 'ATTENDED';
 
 /** PUBLIC = sold via link; MANUAL/IMPORT = organizer-added (not a sale). */
 export type RegistrationSource = 'PUBLIC' | 'MANUAL' | 'IMPORT';

@@ -14,12 +14,10 @@ import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
 import com.mbevents._mb_events.entity.AuditLogEntry;
 import com.mbevents._mb_events.entity.Event;
-import com.mbevents._mb_events.entity.RefundRequest;
 import com.mbevents._mb_events.entity.User;
 import com.mbevents._mb_events.exception.ValidationException;
 import com.mbevents._mb_events.repository.AuditLogRepository;
 import com.mbevents._mb_events.repository.EventRepository;
-import com.mbevents._mb_events.repository.RefundRequestRepository;
 import com.mbevents._mb_events.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.apache.poi.ss.usermodel.Cell;
@@ -59,7 +57,6 @@ public class ReportExportService {
 
     private final UserRepository userRepository;
     private final EventRepository eventRepository;
-    private final RefundRequestRepository refundRequestRepository;
     private final AuditLogRepository auditLogRepository;
 
     public record ExportFile(byte[] content, String contentType, String filename) {
@@ -163,7 +160,6 @@ public class ReportExportService {
         return switch (type) {
             case USERS -> userRepository.findAll().stream().map(this::userRow).toList();
             case EVENTS -> eventRepository.findAll().stream().map(this::eventRow).toList();
-            case REFUNDS -> refundRequestRepository.findAll().stream().map(this::refundRow).toList();
             case AUDIT -> auditLogRepository.findAll().stream().map(this::auditRow).toList();
         };
     }
@@ -198,21 +194,6 @@ public class ReportExportService {
                 formatInstant(e.getStartAt()),
                 formatInstant(e.getEndAt()),
                 formatInstant(e.getCreatedAt())
-        };
-    }
-
-    private String[] refundRow(RefundRequest r) {
-        return new String[]{
-                str(r.getId()),
-                r.getEvent() == null ? "" : str(r.getEvent().getId()),
-                r.getRegistration() == null ? "" : r.getRegistration().getParticipantEmail(),
-                r.getAmount() == null ? "" : r.getAmount().toPlainString(),
-                r.getCurrency(),
-                r.getReason(),
-                enumName(r.getStatus()),
-                formatInstant(r.getRequestedAt()),
-                formatInstant(r.getProcessedAt()),
-                r.getAdminNote()
         };
     }
 
@@ -259,7 +240,7 @@ public class ReportExportService {
             return ReportType.valueOf(type.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
             throw new ValidationException(
-                    "Invalid report type. Expected: users, events, refunds, audit",
+                    "Invalid report type. Expected: users, events, audit",
                     "INVALID_REPORT_TYPE");
         }
     }
@@ -306,10 +287,6 @@ public class ReportExportService {
         EVENTS("Events", new String[]{
                 "id", "slug", "title", "status", "city", "capacity", "visibility",
                 "priceFrom", "isFree", "organizerName", "startAt", "endAt", "createdAt"
-        }),
-        REFUNDS("Refunds", new String[]{
-                "id", "eventId", "participantEmail", "amount", "currency", "reason",
-                "status", "requestedAt", "processedAt", "adminNote"
         }),
         AUDIT("Audit", new String[]{
                 "id", "actorName", "action", "targetType", "targetId", "createdAt", "metadata"

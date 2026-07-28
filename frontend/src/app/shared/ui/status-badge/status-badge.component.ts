@@ -8,7 +8,7 @@ export type RegistrationStatus =
   | 'waitlisted'
   | 'cancelled'
   | 'checked-in';
-export type TicketStatus = 'valid' | 'used' | 'expired' | 'cancelled' | 'refunded';
+export type TicketStatus = 'valid' | 'used' | 'expired' | 'cancelled';
 
 export type StatusBadgeStatus = EventStatus | RegistrationStatus | TicketStatus;
 
@@ -30,9 +30,8 @@ const STATUS_MAP: Record<string, StatusConfig> = {
   valid: { label: 'Valide', tone: 'teal' },
   used: { label: 'Utilisé', tone: 'gray' },
   expired: { label: 'Expiré', tone: 'red' },
-  refunded: { label: 'Remboursé', tone: 'blue' },
 
-  // Real API enum values (uppercase) used across event/registration/ticket/refund models.
+  // Real API enum values (uppercase) used across event/registration/ticket models.
   BROUILLON: { label: 'Brouillon', tone: 'gray' },
   EN_REVISION: { label: 'En révision', tone: 'amber' },
   PUBLIE: { label: 'Publié', tone: 'teal' },
@@ -44,7 +43,6 @@ const STATUS_MAP: Record<string, StatusConfig> = {
   WAITLIST: { label: "Liste d'attente", tone: 'amber' },
   CANCELLED: { label: 'Annulé', tone: 'red' },
   ATTENDED: { label: 'Présent', tone: 'green' },
-  REFUNDED: { label: 'Remboursé', tone: 'blue' },
   VALID: { label: 'Valide', tone: 'teal' },
   USED: { label: 'Utilisé', tone: 'gray' },
   EXPIRED: { label: 'Expiré', tone: 'red' },

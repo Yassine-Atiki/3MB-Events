@@ -148,9 +148,8 @@ lines.push(`    RETURN;`);
 lines.push(`  END IF;`);
 lines.push(``);
 lines.push(`  -- Remove lightweight leftovers from early DevDataSeeder (if any)`);
-lines.push(`  DELETE FROM audit_log_entries;`);
-lines.push(`  DELETE FROM refund_requests;`);
-lines.push(`  DELETE FROM payment_intents;`);
+  lines.push(`  DELETE FROM audit_log_entries;`);
+  lines.push(`  DELETE FROM payment_intents;`);
 lines.push(`  DELETE FROM tickets;`);
 lines.push(`  DELETE FROM registrations;`);
 lines.push(`  DELETE FROM ticket_types;`);
@@ -233,7 +232,7 @@ const regs = [
   { key: 'reg-3', evt: 'evt-agile', user: 'usr-participant', tt: 'evt-agile-tt-3', status: 'PENDING', qty: 1, price: Math.round(2200 * 0.7), created: 1, checked: null },
   { key: 'reg-4', evt: 'evt-blockchain', user: 'usr-participant', tt: 'evt-blockchain-tt-1', status: 'ATTENDED', qty: 1, price: 500, created: 45, updated: 40, checked: 40 },
   { key: 'reg-5', evt: 'evt-photo', user: 'usr-participant', tt: 'evt-photo-tt-1', status: 'CANCELLED', qty: 1, price: 400, created: 8, updated: 2, checked: null },
-  { key: 'reg-6', evt: 'evt-jazz', user: 'usr-participant', tt: 'evt-jazz-tt-2', status: 'REFUNDED', qty: 1, price: Math.round(300 * 2.2), created: 20, updated: 5, checked: null },
+  { key: 'reg-6', evt: 'evt-jazz', user: 'usr-participant', tt: 'evt-jazz-tt-2', status: 'CANCELLED', qty: 1, price: Math.round(300 * 2.2), created: 20, updated: 5, checked: null },
   { key: 'reg-7', evt: 'evt-auto', user: 'usr-participant', tt: 'evt-auto-tt-1', status: 'WAITLIST', qty: 1, price: 100, created: 2, checked: null },
   { key: 'reg-8', evt: 'evt-ia', user: 'usr-organizer-2', tt: 'evt-ia-tt-2', status: 'CONFIRMED', qty: 1, price: Math.round(450 * 2.2), created: 10, checked: null },
   { key: 'reg-9', evt: 'evt-net-tech', user: 'usr-admin', tt: 'evt-net-tech-tt-1', status: 'CONFIRMED', qty: 1, price: 0, created: 3, checked: null },
@@ -255,7 +254,7 @@ const tickets = [
   { key: 'tkt-3', tt: 'evt-net-tech-tt-1', reg: 'reg-2', evt: 'evt-net-tech', owner: 'usr-participant', status: 'VALID', qr: 'QR-EVT-NET-REG2-1-G7H8I9', issued: 4 },
   { key: 'tkt-4', tt: 'evt-blockchain-tt-1', reg: 'reg-4', evt: 'evt-blockchain', owner: 'usr-participant', status: 'USED', qr: 'QR-EVT-BC-REG4-1-J1K2L3', issued: 45, used: 40 },
   { key: 'tkt-5', tt: 'evt-photo-tt-1', reg: 'reg-5', evt: 'evt-photo', owner: 'usr-participant', status: 'CANCELLED', qr: 'QR-EVT-PHOTO-REG5-1-M4N5O6', issued: 8 },
-  { key: 'tkt-6', tt: 'evt-jazz-tt-2', reg: 'reg-6', evt: 'evt-jazz', owner: 'usr-participant', status: 'REFUNDED', qr: 'QR-EVT-JAZZ-REG6-1-P7Q8R9', issued: 20 },
+  { key: 'tkt-6', tt: 'evt-jazz-tt-2', reg: 'reg-6', evt: 'evt-jazz', owner: 'usr-participant', status: 'CANCELLED', qr: 'QR-EVT-JAZZ-REG6-1-P7Q8R9', issued: 20 },
   { key: 'tkt-7', tt: 'evt-ia-tt-2', reg: 'reg-8', evt: 'evt-ia', owner: 'usr-organizer-2', status: 'VALID', qr: 'QR-EVT-IA-REG8-1-S1T2U3', issued: 10 },
   { key: 'tkt-8', tt: 'evt-net-tech-tt-1', reg: 'reg-9', evt: 'evt-net-tech', owner: 'usr-admin', status: 'VALID', qr: 'QR-EVT-NET-REG9-1-V4W5X6', issued: 3 }
 ];
@@ -274,20 +273,11 @@ lines.push(`    (${sqlStr(uuid('pi-1'))}, ${sqlStr(uuid('reg-1'))}, 900.00, 'MAD
 lines.push(`    (${sqlStr(uuid('pi-2'))}, ${sqlStr(uuid('reg-8'))}, 990.00, 'MAD', 'SUCCEEDED', 'mock_secret_pi-2', ${sqlNowMinus(10)});`);
 lines.push(``);
 
-lines.push(`  -- Refunds`);
-lines.push(`  INSERT INTO refund_requests (id, registration_id, user_id, event_id, amount, currency, reason, status, requested_at, processed_at, admin_note) VALUES`);
-lines.push(`    (${sqlStr(uuid('refund-1'))}, ${sqlStr(uuid('reg-6'))}, ${sqlStr(uuid('usr-participant'))}, ${sqlStr(uuid('evt-jazz'))}, 660.00, 'MAD', 'Empêchement de dernière minute.', 'PROCESSED', ${sqlNowMinus(6)}, ${sqlNowMinus(5)}, 'Remboursement traité suite à demande justifiée.'),`);
-lines.push(`    (${sqlStr(uuid('refund-2'))}, ${sqlStr(uuid('reg-5'))}, ${sqlStr(uuid('usr-participant'))}, ${sqlStr(uuid('evt-photo'))}, 400.00, 'MAD', 'Conflit d''agenda.', 'REQUESTED', ${sqlNowMinus(2)}, NULL, NULL),`);
-lines.push(`    (${sqlStr(uuid('refund-3'))}, ${sqlStr(uuid('reg-10'))}, ${sqlStr(uuid('usr-organizer-2'))}, ${sqlStr(uuid('evt-gala'))}, 800.00, 'MAD', 'Changement de programme.', 'REJECTED', ${sqlNowMinus(14)}, ${sqlNowMinus(12)}, 'Délai de remboursement dépassé.');`);
-lines.push(``);
-
 lines.push(`  -- Audit log`);
 lines.push(`  INSERT INTO audit_log_entries (id, actor_user_id, actor_name, action, target_type, target_id, metadata, created_at) VALUES`);
 lines.push(`    (${sqlStr(uuid('audit-1'))}, ${sqlStr(uuid('usr-admin'))}, 'Amine Tazi', 'USER_SUSPENDED', 'User', ${sqlStr(uuid('usr-organizer-2'))}, '{"reason":"Vérification de documents en attente."}'::jsonb, ${sqlNowMinus(60)}),`);
 lines.push(`    (${sqlStr(uuid('audit-2'))}, ${sqlStr(uuid('usr-admin'))}, 'Amine Tazi', 'USER_REACTIVATED', 'User', ${sqlStr(uuid('usr-organizer-2'))}, NULL, ${sqlNowMinus(58)}),`);
 lines.push(`    (${sqlStr(uuid('audit-3'))}, ${sqlStr(uuid('usr-organizer'))}, 'Youssef Bennani', 'EVENT_PUBLISHED', 'Event', ${sqlStr(uuid('evt-ia'))}, NULL, ${sqlNowMinus(50)}),`);
-lines.push(`    (${sqlStr(uuid('audit-4'))}, ${sqlStr(uuid('usr-admin'))}, 'Amine Tazi', 'REFUND_PROCESSED', 'RefundRequest', ${sqlStr(uuid('refund-1'))}, NULL, ${sqlNowMinus(5)}),`);
-lines.push(`    (${sqlStr(uuid('audit-5'))}, ${sqlStr(uuid('usr-admin'))}, 'Amine Tazi', 'REFUND_REJECTED', 'RefundRequest', ${sqlStr(uuid('refund-3'))}, NULL, ${sqlNowMinus(12)}),`);
 lines.push(`    (${sqlStr(uuid('audit-6'))}, ${sqlStr(uuid('usr-organizer'))}, 'Youssef Bennani', 'EVENT_CANCELLED', 'Event', ${sqlStr(uuid('evt-festival'))}, '{"reason":"Contraintes logistiques."}'::jsonb, ${sqlNowMinus(3)});`);
 lines.push(``);
 lines.push(`  RAISE NOTICE 'Demo seed applied (admin@3mb.com / Password123!)';`);

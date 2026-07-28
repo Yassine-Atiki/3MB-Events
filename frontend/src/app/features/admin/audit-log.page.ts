@@ -520,7 +520,6 @@ export class AdminAuditLogPage {
     if (action.startsWith('REGISTRATION_') || action.startsWith('PUBLIC_REGISTRATION_')) {
       return 'admin-audit-action-pill admin-audit-action-pill--event';
     }
-    if (action.startsWith('REFUND_')) return 'admin-audit-action-pill admin-audit-action-pill--refund';
     return 'admin-audit-action-pill admin-audit-action-pill--default';
   }
 

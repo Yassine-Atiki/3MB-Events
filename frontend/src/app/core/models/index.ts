@@ -4,7 +4,6 @@ export * from './ticket.model';
 export * from './registration.model';
 export * from './venue.model';
 export * from './category.model';
-export * from './refund.model';
 export * from './payment.model';
 export * from './audit.model';
 export * from './stats.model';

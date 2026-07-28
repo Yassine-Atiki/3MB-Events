@@ -21,7 +21,6 @@ import com.mbevents._mb_events.exception.ValidationException;
 import com.mbevents._mb_events.mapper.RegistrationMapper;
 import com.mbevents._mb_events.repository.EventRepository;
 import com.mbevents._mb_events.repository.PaymentIntentRepository;
-import com.mbevents._mb_events.repository.RefundRequestRepository;
 import com.mbevents._mb_events.repository.RegistrationRepository;
 import com.mbevents._mb_events.repository.TicketRepository;
 import com.mbevents._mb_events.repository.TicketTypeRepository;
@@ -52,14 +51,13 @@ public class RegistrationService {
     /** Business rule: one participant (email) = one registration = one ticket. */
     private static final int REGISTRATION_QUANTITY = 1;
     private static final EnumSet<RegistrationStatus> INACTIVE_STATUSES =
-            EnumSet.of(RegistrationStatus.CANCELLED, RegistrationStatus.REFUNDED);
+            EnumSet.of(RegistrationStatus.CANCELLED);
 
     private final RegistrationRepository registrationRepository;
     private final EventRepository eventRepository;
     private final TicketTypeRepository ticketTypeRepository;
     private final TicketRepository ticketRepository;
     private final PaymentIntentRepository paymentIntentRepository;
-    private final RefundRequestRepository refundRequestRepository;
     private final RegistrationMapper registrationMapper;
     private final OwnershipGuard ownershipGuard;
     private final TicketService ticketService;
@@ -229,10 +227,9 @@ public class RegistrationService {
         Registration registration = loadRegistration(id);
         requireOrganizerAccess(registration.getEvent());
 
-        if (registration.getStatus() == RegistrationStatus.CANCELLED
-                || registration.getStatus() == RegistrationStatus.REFUNDED) {
+        if (registration.getStatus() == RegistrationStatus.CANCELLED) {
             throw new ValidationException(
-                    "Cannot change ticket type for a cancelled or refunded registration",
+                    "Cannot change ticket type for a cancelled registration",
                     "INVALID_STATUS");
         }
 
@@ -298,7 +295,6 @@ public class RegistrationService {
         int quantity = registration.getQuantity();
         TicketType ticketType = registration.getTicketType();
 
-        refundRequestRepository.deleteByRegistrationId(registration.getId());
         paymentIntentRepository.deleteByRegistrationId(registration.getId());
         ticketRepository.deleteByRegistrationId(registration.getId());
 
