@@ -142,6 +142,10 @@ interface AttentionTile extends EventUrgency {
                   <img
                     [src]="coverUrl(tile.event)"
                     [alt]="tile.event.title"
+                    width="800"
+                    height="500"
+                    loading="lazy"
+                    decoding="async"
                     class="absolute inset-0 h-full w-full object-cover"
                   />
                   <div class="photo-scrim absolute inset-0"></div>
@@ -249,6 +253,10 @@ interface AttentionTile extends EventUrgency {
                   <img
                     [src]="coverUrl(tile.event)"
                     [alt]="tile.event.title"
+                    width="800"
+                    height="500"
+                    loading="lazy"
+                    decoding="async"
                     class="absolute inset-0 h-full w-full object-cover"
                   />
                   <div class="photo-scrim absolute inset-0"></div>
@@ -352,6 +360,10 @@ interface AttentionTile extends EventUrgency {
                   <img
                     [src]="coverUrl(tile.event)"
                     [alt]="tile.event.title"
+                    width="800"
+                    height="500"
+                    loading="lazy"
+                    decoding="async"
                     class="absolute inset-0 h-full w-full object-cover"
                   />
                   <div class="photo-scrim absolute inset-0"></div>

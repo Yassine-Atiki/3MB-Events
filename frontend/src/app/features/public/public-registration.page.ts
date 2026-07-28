@@ -100,6 +100,10 @@ interface StoredRegistrationMarker {
                   class="public-reg-cover-img"
                   [src]="event.coverImageUrl"
                   [alt]="event.eventTitle"
+                  width="800"
+                  height="360"
+                  loading="eager"
+                  decoding="async"
                 />
                 <div class="public-reg-cover-fade" aria-hidden="true"></div>
                 <div class="public-reg-cover-glow" aria-hidden="true"></div>

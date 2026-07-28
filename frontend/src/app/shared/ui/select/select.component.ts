@@ -5,6 +5,7 @@ import {
   DestroyRef,
   ElementRef,
   HostListener,
+  NgZone,
   computed,
   forwardRef,
   inject,
@@ -59,6 +60,7 @@ export class SelectComponent implements ControlValueAccessor {
 
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly ngZone = inject(NgZone);
 
   protected readonly icons = { ChevronDown, Check };
   protected readonly selectId = `app-ui-select-${nextSelectId++}`;
@@ -73,17 +75,21 @@ export class SelectComponent implements ControlValueAccessor {
   private readonly triggerRef = viewChild<ElementRef<HTMLButtonElement>>('trigger');
 
   constructor() {
-    const onScroll = (event: Event): void => {
-      if (!this.open()) return;
-      const target = event.target;
-      // Keep open while scrolling inside the dropdown panel itself.
-      if (target instanceof Node && this.host.nativeElement.contains(target)) {
-        return;
-      }
-      this.close();
-    };
-    document.addEventListener('scroll', onScroll, true);
-    this.destroyRef.onDestroy(() => document.removeEventListener('scroll', onScroll, true));
+    this.ngZone.runOutsideAngular(() => {
+      const onScroll = (event: Event): void => {
+        if (!this.open()) return;
+        const target = event.target;
+        // Keep open while scrolling inside the dropdown panel itself.
+        if (target instanceof Node && this.host.nativeElement.contains(target)) {
+          return;
+        }
+        this.ngZone.run(() => this.close());
+      };
+      document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+      this.destroyRef.onDestroy(() =>
+        document.removeEventListener('scroll', onScroll, true)
+      );
+    });
   }
 
   protected readonly selectedOption = computed(

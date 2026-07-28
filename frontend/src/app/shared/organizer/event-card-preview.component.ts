@@ -30,6 +30,10 @@ export interface EventPreviewData {
           <img
             [src]="data().coverImageUrl!"
             alt=""
+            width="640"
+            height="400"
+            loading="lazy"
+            decoding="async"
             class="h-full w-full object-cover"
             (load)="onCoverLoad()"
             (error)="onCoverError()"

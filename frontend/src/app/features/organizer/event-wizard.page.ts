@@ -263,7 +263,13 @@ function fromDatetimeLocalValue(value: string): string {
                     />
                     @if (resolvedCoverUrl(infoForm.controls.coverImageUrl.value); as previewUrl) {
                       <div class="event-cover-upload-preview">
-                        <img [src]="previewUrl" alt="Aperçu de la couverture" />
+                        <img
+                          [src]="previewUrl"
+                          alt="Aperçu de la couverture"
+                          width="800"
+                          height="450"
+                          decoding="async"
+                        />
                         <div class="event-cover-upload-actions">
                           <app-ui-button type="button" size="sm" variant="secondary" (clicked)="coverFileInput.click()">
                             Changer

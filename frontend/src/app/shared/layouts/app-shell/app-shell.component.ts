@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, ElementRef, HostListener, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, HostListener, NgZone, inject, signal, viewChild } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import {
@@ -35,6 +35,7 @@ const ROLE_HOME: Record<string, string> = {
 @Component({
   selector: 'app-app-shell',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterOutlet,
     RouterLink,
@@ -63,6 +64,7 @@ export class AppShellComponent {
   protected readonly notificationStore = inject(NotificationStore);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly ngZone = inject(NgZone);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly notificationsMenuRef = viewChild<ElementRef<HTMLElement>>('notificationsMenu');
   private readonly userMenuRef = viewChild<ElementRef<HTMLElement>>('userMenu');
@@ -141,13 +143,17 @@ export class AppShellComponent {
       this.currentUrl.set((e as NavigationEnd).urlAfterRedirects);
     });
 
-    const onScroll = (): void => {
-      this.headerScrolled.set(window.scrollY > 16);
-    };
+    this.ngZone.runOutsideAngular(() => {
+      const onScroll = (): void => {
+        const scrolled = window.scrollY > 16;
+        if (this.headerScrolled() === scrolled) return;
+        this.headerScrolled.set(scrolled);
+      };
 
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    this.destroyRef.onDestroy(() => window.removeEventListener('scroll', onScroll));
+      onScroll();
+      window.addEventListener('scroll', onScroll, { passive: true });
+      this.destroyRef.onDestroy(() => window.removeEventListener('scroll', onScroll));
+    });
   }
 
   protected toggleMobileNav(): void {

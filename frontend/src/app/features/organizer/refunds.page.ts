@@ -178,7 +178,7 @@ type StatusFilter = 'all' | RefundStatus;
                   >
                     <div class="organizer-refund-thumb">
                       @if (eventsById()[refund.eventId]?.coverImageUrl; as cover) {
-                        <img [src]="cover" alt="" />
+                        <img [src]="cover" alt="" width="96" height="96" loading="lazy" decoding="async" />
                       }
                     </div>
                     <div class="min-w-0">

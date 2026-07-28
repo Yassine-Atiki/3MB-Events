@@ -157,6 +157,7 @@ export class SplashCursorComponent implements AfterViewInit, OnDestroy {
     this.destroyed = true;
     if (this.animationFrameId !== null) {
       cancelAnimationFrame(this.animationFrameId);
+      this.animationFrameId = null;
     }
     for (const { el, type, fn } of this.hostListeners) {
       el.removeEventListener(type, fn);
