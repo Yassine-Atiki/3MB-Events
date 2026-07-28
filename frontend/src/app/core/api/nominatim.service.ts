@@ -39,9 +39,8 @@ export interface ResolvedAddress {
 const MOROCCO_VIEWBOX = '-17.2,35.95,-0.95,20.75';
 
 /**
- * Geocoding via Nominatim (Morocco-scoped search).
- * Browser CORS is blocked by Nominatim, so we call a same-origin base URL
- * (Angular `proxy.conf.json` in dev, or a backend/nginx proxy in prod).
+ * Geocoding via the backend Nominatim proxy (Morocco-scoped search).
+ * Calls `/api/geocode` so the auth interceptor attaches JWT in dev and prod.
  * Spaced ≥1s between outbound requests (usage policy).
  */
 @Injectable({ providedIn: 'root' })

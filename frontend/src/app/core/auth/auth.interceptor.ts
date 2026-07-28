@@ -55,7 +55,6 @@ function isAuthChallenge(error: HttpErrorResponse): boolean {
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authStore = inject(AuthStore);
 
-  // External services (e.g. Nominatim) must not receive our Bearer token / refresh loop.
   const isAppApi =
     req.url.startsWith(environment.apiUrl) ||
     (environment.apiUrl.startsWith('/') && req.url.startsWith(environment.apiUrl));

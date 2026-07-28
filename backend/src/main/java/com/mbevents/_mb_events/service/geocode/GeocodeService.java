@@ -39,7 +39,7 @@ public class GeocodeService {
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> search(String query, int limit) {
         String q = query == null ? "" : query.trim();
-        if (q.length() < 3) {
+        if (q.length() < 2) {
             return List.of();
         }
         int safeLimit = Math.min(Math.max(limit, 1), 10);
