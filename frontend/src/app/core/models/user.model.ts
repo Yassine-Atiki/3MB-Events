@@ -1,4 +1,4 @@
-export type UserRole = 'ORGANIZER' | 'ADMIN';
+export type UserRole = 'ORGANIZER' | 'ADMIN' | 'HOST';
 
 export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'PENDING_VERIFICATION';
 

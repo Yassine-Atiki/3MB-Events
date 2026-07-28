@@ -37,7 +37,7 @@ public class TicketController {
         return ticketService.getInfo(qrCode, eventId);
     }
 
-    @PreAuthorize("hasAnyRole('ORGANIZER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('ORGANIZER', 'ADMIN', 'HOST')")
     @PostMapping("/validate")
     public TicketResponse validate(@Valid @RequestBody ValidateTicketRequest request) {
         return ticketService.validate(request);

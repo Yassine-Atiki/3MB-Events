@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { User, UserRole } from '../models';
+import { User, UserRole, HostActivationInfo } from '../models';
 
 export interface LoginRequest {
   email: string;
@@ -153,6 +153,16 @@ export class AuthService {
 
   resetPassword(token: string, newPassword: string): Observable<void> {
     return this.http.post<void>(`${this.baseUrl}/reset-password`, { token, newPassword });
+  }
+
+  getHostActivationInfo(token: string): Observable<HostActivationInfo> {
+    return this.http.get<HostActivationInfo>(
+      `${this.baseUrl}/host-activation/${encodeURIComponent(token)}`
+    );
+  }
+
+  activateHost(token: string, password: string): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/host-activation/activate`, { token, password });
   }
 
   changePassword(currentPassword: string, newPassword: string): Observable<void> {

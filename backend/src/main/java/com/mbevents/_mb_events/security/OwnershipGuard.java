@@ -56,6 +56,15 @@ public class OwnershipGuard {
         return role == UserRole.ORGANIZER || role == UserRole.ADMIN;
     }
 
+    public boolean isHost() {
+        return currentUser().getRole() == UserRole.HOST;
+    }
+
+    public boolean isHostOrOrganizerOrAdmin() {
+        UserRole role = currentUser().getRole();
+        return role == UserRole.HOST || role == UserRole.ORGANIZER || role == UserRole.ADMIN;
+    }
+
     public void requireAdmin() {
         if (!isAdmin()) {
             throw new ForbiddenException("Admin privileges required", "FORBIDDEN");

@@ -9,3 +9,4 @@ export * from './payment.model';
 export * from './audit.model';
 export * from './stats.model';
 export * from './api.model';
+export * from './host.model';

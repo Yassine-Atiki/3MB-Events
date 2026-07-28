@@ -82,6 +82,9 @@ public class AuthService {
         if (role == UserRole.ADMIN) {
             throw new ValidationException("Cannot self-register as ADMIN", "INVALID_ROLE");
         }
+        if (role == UserRole.HOST) {
+            throw new ValidationException("Host accounts are created by invitation only", "INVALID_ROLE");
+        }
         if (!StringUtils.hasText(request.getOrganization())) {
             throw new ValidationException("Organization is required for organizers", "ORGANIZATION_REQUIRED");
         }
@@ -119,6 +122,14 @@ public class AuthService {
         if (user.getStatus() == UserStatus.SUSPENDED || user.getStatus() == UserStatus.INACTIVE) {
             throw new ForbiddenException("This account has been disabled", "ACCOUNT_DISABLED");
         }
+        if (user.getStatus() == UserStatus.PENDING_VERIFICATION) {
+            if (user.getRole() == UserRole.HOST) {
+                throw new ForbiddenException(
+                        "Activez votre compte via le lien reçu par e-mail",
+                        "HOST_ACTIVATION_REQUIRED");
+            }
+            throw new ForbiddenException("Account pending verification", "ACCOUNT_PENDING");
+        }
 
         if (!StringUtils.hasText(user.getPasswordHash())) {
             throw new UnauthorizedException("Utilisez Continuer avec Google", "USE_GOOGLE_SIGN_IN");
@@ -154,6 +165,12 @@ public class AuthService {
 
         if (user.getStatus() == UserStatus.SUSPENDED || user.getStatus() == UserStatus.INACTIVE) {
             throw new ForbiddenException("This account has been disabled", "ACCOUNT_DISABLED");
+        }
+        if (user.getRole() == UserRole.HOST) {
+            throw new ForbiddenException("Les comptes hôte utilisent l'activation par e-mail", "USE_PASSWORD_SIGN_IN");
+        }
+        if (user.getStatus() == UserStatus.PENDING_VERIFICATION) {
+            throw new ForbiddenException("Account pending verification", "ACCOUNT_PENDING");
         }
 
         user = userRepository.save(user);

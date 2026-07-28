@@ -15,6 +15,7 @@ import {
   Menu,
   ScrollText,
   Settings,
+  UserCheck,
   Users
 } from 'lucide-angular';
 
@@ -111,6 +112,7 @@ export class AppShellComponent {
         return [
           { label: 'Tableau de bord', path: '/organisateur/tableau-de-bord', icon: LayoutDashboard },
           { label: 'Mes événements', path: '/organisateur/evenements', icon: CalendarDays },
+          { label: 'Hôtes', path: '/organisateur/hotes', icon: UserCheck },
           { label: 'Lieux', path: '/organisateur/lieux', icon: Building2 },
           { label: 'Catégories', path: '/organisateur/categories', icon: FolderTree },
           { label: 'Remboursements', path: '/organisateur/remboursements', icon: Banknote }

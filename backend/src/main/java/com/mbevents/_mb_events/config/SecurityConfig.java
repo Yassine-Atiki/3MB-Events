@@ -74,7 +74,8 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/auth/login", "/api/auth/register", "/api/auth/google",
                                 "/api/auth/2fa/verify", "/api/auth/refresh",
-                                "/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/logout"
+                                "/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/logout",
+                                "/api/auth/host-activation/**"
                         ).permitAll()
                         .requestMatchers(
                                 "/api/public/registrations/**"

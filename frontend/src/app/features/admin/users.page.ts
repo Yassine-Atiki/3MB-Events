@@ -25,7 +25,8 @@ import { ToastService } from '../../shared/ui/toast/toast.service';
 
 const ROLE_LABELS: Record<UserRole, string> = {
   ORGANIZER: 'Organisateur',
-  ADMIN: 'Administrateur'
+  ADMIN: 'Administrateur',
+  HOST: 'Hôte'
 };
 
 const STATUS_LABELS: Record<UserStatus, string> = {
@@ -526,7 +527,8 @@ export class AdminUsersPage {
   protected rolePillClass(role: UserRole): string {
     const map: Record<UserRole, string> = {
       ORGANIZER: 'admin-role-pill--organizer',
-      ADMIN: 'admin-role-pill--admin'
+      ADMIN: 'admin-role-pill--admin',
+      HOST: 'admin-role-pill--organizer'
     };
     return `admin-role-pill ${map[role]}`;
   }

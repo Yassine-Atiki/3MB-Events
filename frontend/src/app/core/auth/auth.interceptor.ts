@@ -18,6 +18,7 @@ function isAuthExemptUrl(url: string): boolean {
     path.startsWith('/auth/refresh') ||
     path.startsWith('/auth/forgot-password') ||
     path.startsWith('/auth/reset-password') ||
+    path.startsWith('/auth/host-activation') ||
     path.startsWith('/auth/logout') ||
     path.startsWith('/public/') ||
     path.startsWith('/tickets/info')

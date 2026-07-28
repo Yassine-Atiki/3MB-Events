@@ -18,6 +18,7 @@ import com.mbevents._mb_events.repository.EventRepository;
 import com.mbevents._mb_events.repository.RegistrationRepository;
 import com.mbevents._mb_events.repository.TicketRepository;
 import com.mbevents._mb_events.security.OwnershipGuard;
+import com.mbevents._mb_events.service.host.HostService;
 import com.mbevents._mb_events.util.QrCodeGenerator;
 import com.mbevents._mb_events.util.QrCodePayloadParser;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +45,7 @@ public class TicketService {
     private final QrCodePayloadParser qrCodePayloadParser;
     private final TicketMapper ticketMapper;
     private final OwnershipGuard ownershipGuard;
+    private final HostService hostService;
 
     public TicketResponse getById(String id) {
         Ticket ticket = loadTicket(id);
@@ -79,11 +81,14 @@ public class TicketService {
         boolean organizerView = ownershipGuard.isAuthenticated()
                 && ownershipGuard.isOrganizerOrAdmin()
                 && ownershipGuard.hasEventReadAccess(event);
+        boolean hostView = ownershipGuard.isAuthenticated()
+                && ownershipGuard.isHost()
+                && hostService.hasActiveAssignment(ownershipGuard.currentUserId(), event.getId());
 
         Registration registration = ticket.getRegistration();
         String ticketTypeName = ticket.getTicketType() != null ? ticket.getTicketType().getName() : null;
 
-        if (organizerView) {
+        if (organizerView || hostView) {
             return TicketInfoResponse.builder()
                     .mode(MODE_ORGANIZER_VIEW)
                     .eventId(event.getId().toString())
@@ -128,7 +133,11 @@ public class TicketService {
     public EventScanStatsResponse getScanStats(UUID eventId) {
         Event event = eventRepository.findById(eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Event not found"));
-        ownershipGuard.requireEventReadAccess(event);
+        if (ownershipGuard.isHost()) {
+            hostService.requireHostCanScanEvent(event);
+        } else {
+            ownershipGuard.requireEventReadAccess(event);
+        }
 
         long scanned = ticketRepository.countByEvent_IdAndStatus(eventId, TicketStatus.USED);
         long issued = ticketRepository.countByEvent_Id(eventId);
@@ -147,8 +156,8 @@ public class TicketService {
      */
     @Transactional
     public TicketResponse validate(ValidateTicketRequest request) {
-        if (!ownershipGuard.isOrganizerOrAdmin()) {
-            throw new ForbiddenException("Organizer or admin access required", "FORBIDDEN");
+        if (!ownershipGuard.isHostOrOrganizerOrAdmin()) {
+            throw new ForbiddenException("Organizer, host or admin access required", "FORBIDDEN");
         }
         if (!StringUtils.hasText(request.getEventId())) {
             throw new ValidationException("Event id is required", "EVENT_REQUIRED");
@@ -159,7 +168,11 @@ public class TicketService {
                 .orElseThrow(() -> new ValidationException("Invalid ticket", "INVALID_TICKET"));
 
         requireTicketBelongsToEvent(ticket, request.getEventId());
-        ownershipGuard.requireEventReadAccess(ticket.getEvent());
+        if (ownershipGuard.isHost()) {
+            hostService.requireHostCanScanEvent(ticket.getEvent());
+        } else {
+            ownershipGuard.requireEventReadAccess(ticket.getEvent());
+        }
         expireIfPastEventEnd(ticket);
 
         if (ticket.getStatus() == TicketStatus.USED) {

@@ -6,10 +6,12 @@ import com.mbevents._mb_events.dto.request.event.EventSearchParams;
 import com.mbevents._mb_events.dto.request.event.UpdateEventRequest;
 import com.mbevents._mb_events.dto.response.common.PageResponse;
 import com.mbevents._mb_events.dto.response.event.EventResponse;
+import com.mbevents._mb_events.dto.response.host.HostResponse;
 import com.mbevents._mb_events.dto.response.ticket.EventScanStatsResponse;
 import com.mbevents._mb_events.dto.response.ticket.TicketEmailSendResponse;
 import com.mbevents._mb_events.security.OwnershipGuard;
 import com.mbevents._mb_events.service.event.EventService;
+import com.mbevents._mb_events.service.host.HostService;
 import com.mbevents._mb_events.service.ticket.TicketEmailService;
 import com.mbevents._mb_events.service.ticket.TicketService;
 import jakarta.validation.Valid;
@@ -27,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -37,6 +40,7 @@ public class EventController {
     private final EventService eventService;
     private final TicketService ticketService;
     private final TicketEmailService ticketEmailService;
+    private final HostService hostService;
     private final OwnershipGuard ownershipGuard;
 
     @GetMapping
@@ -63,10 +67,16 @@ public class EventController {
         return eventService.getById(id);
     }
 
-    @PreAuthorize("hasAnyRole('ORGANIZER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('ORGANIZER', 'ADMIN', 'HOST')")
     @GetMapping("/{id}/scan-stats")
     public EventScanStatsResponse getScanStats(@PathVariable UUID id) {
         return ticketService.getScanStats(id);
+    }
+
+    @PreAuthorize("hasAnyRole('ORGANIZER', 'ADMIN')")
+    @GetMapping("/{id}/hosts")
+    public List<HostResponse> listEventHosts(@PathVariable UUID id) {
+        return hostService.listHostsForEvent(id);
     }
 
     @PreAuthorize("hasAnyRole('ORGANIZER', 'ADMIN')")

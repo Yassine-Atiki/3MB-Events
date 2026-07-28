@@ -21,4 +21,6 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
     long countByRole(UserRole role);
 
     List<User> findByCreatedAtAfter(Instant createdAt);
+
+    List<User> findByOrganizationEntity_IdAndRole(UUID organizationId, UserRole role);
 }

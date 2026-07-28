@@ -58,6 +58,11 @@ export const routes: Routes = [
             path: 'reinitialiser/:token',
             loadComponent: () =>
               import('./features/auth/reset-password.page').then((m) => m.ResetPasswordPage)
+          },
+          {
+            path: 'activer-hote/:token',
+            loadComponent: () =>
+              import('./features/auth/activate-host.page').then((m) => m.ActivateHostPage)
           }
         ]
       }
@@ -113,6 +118,10 @@ export const routes: Routes = [
       {
         path: 'categories',
         loadComponent: () => import('./features/organizer/categories.page').then((m) => m.OrganizerCategoriesPage)
+      },
+      {
+        path: 'hotes',
+        loadComponent: () => import('./features/organizer/hosts.page').then((m) => m.OrganizerHostsPage)
       },
       {
         path: 'profil',
