@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ToastService, ToastType } from './toast.service';
 
 const TONE_CLASSES: Record<ToastType, string> = {
@@ -10,6 +10,7 @@ const TONE_CLASSES: Record<ToastType, string> = {
 @Component({
   selector: 'app-ui-toast-container',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './toast-container.component.html'
 })
 export class ToastContainerComponent {

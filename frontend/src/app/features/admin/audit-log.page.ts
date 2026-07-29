@@ -308,16 +308,42 @@ interface Bucket {
             </section>
 
             <section class="admin-bento-tile">
-              <p class="admin-bento-eyebrow">Acteurs</p>
-              <h2 class="admin-bento-title">Plus actifs</h2>
-              <div class="mt-4 space-y-2">
-                @for (actor of topActors(); track actor.name) {
-                  <div class="admin-audit-actor-rank">
-                    <span class="truncate font-medium text-text-primary">{{ actor.name }}</span>
-                    <span class="font-mono text-xs font-semibold tabular-nums text-brand-teal-dark">{{ actor.count }}</span>
-                  </div>
-                }
+              <div class="flex items-end justify-between gap-3">
+                <div>
+                  <p class="admin-bento-eyebrow">Acteurs</p>
+                  <h2 class="admin-bento-title">Plus actifs</h2>
+                  <p class="mt-1 text-xs text-text-secondary">
+                    Top {{ topActors().length }} · {{ uniqueActorsCount() }} acteurs au total
+                  </p>
+                </div>
+                <lucide-angular class="text-brand-teal-dark/70" [img]="icons.User" [size]="16"></lucide-angular>
               </div>
+
+              @if (topActors().length === 0) {
+                <p class="mt-4 text-sm text-text-secondary">Aucune activité pour l'instant.</p>
+              } @else {
+                <div class="admin-audit-actor-board mt-4">
+                  @for (actor of topActors(); track actor.name; let i = $index) {
+                    <div class="admin-audit-actor-row" [attr.title]="actor.name + ' · ' + actor.count + ' actions'">
+                      <span class="admin-audit-actor-rank-index" aria-hidden="true">{{ i + 1 }}</span>
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="truncate text-xs font-medium text-text-primary">{{ actor.name }}</span>
+                          <span class="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-brand-teal-dark">
+                            {{ actor.count }}
+                          </span>
+                        </div>
+                        <div class="admin-audit-actor-bar" aria-hidden="true">
+                          <span
+                            class="admin-audit-actor-bar-fill"
+                            [style.width.%]="actorBarWidth(actor.count)"
+                          ></span>
+                        </div>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
             </section>
           </div>
         </div>
@@ -480,8 +506,22 @@ export class AdminAuditLogPage {
     return [...counts.entries()]
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count)
-      .slice(0, 5);
+      .slice(0, 8);
   });
+
+  protected readonly uniqueActorsCount = computed(() => {
+    const names = new Set(this.logs().map((log) => log.actorName));
+    return names.size;
+  });
+
+  protected readonly topActorMax = computed(() => {
+    const top = this.topActors();
+    return Math.max(1, ...top.map((actor) => actor.count));
+  });
+
+  protected actorBarWidth(count: number): number {
+    return Math.round((count / this.topActorMax()) * 100);
+  }
 
   protected readonly windowLabel = computed(() => {
     const sel = this.selection();

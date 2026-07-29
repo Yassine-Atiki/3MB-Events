@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, OnInit, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, input, signal } from '@angular/core';
 
 export type StatCardTone = 'teal' | 'forest' | 'amber' | 'blue';
 
@@ -13,6 +13,7 @@ const TONE_CLASSES: Record<StatCardTone, string> = {
 @Component({
   selector: 'app-ui-stat-card',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DecimalPipe],
   templateUrl: './stat-card.component.html'
 })

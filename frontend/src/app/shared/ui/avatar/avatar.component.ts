@@ -1,4 +1,4 @@
-import { Component, computed, effect, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
 
 export type AvatarSize = 'sm' | 'md' | 'lg';
 
@@ -11,6 +11,7 @@ const SIZE_CLASSES: Record<AvatarSize, string> = {
 @Component({
   selector: 'app-ui-avatar',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './avatar.component.html'
 })
 export class AvatarComponent {

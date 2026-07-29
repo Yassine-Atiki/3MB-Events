@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
+  Activity,
   ArrowUpRight,
   Banknote,
+  Bell,
   CalendarDays,
   ChevronRight,
   LucideAngularModule,
@@ -199,7 +201,7 @@ import { buildUrgencyList } from '../../shared/organizer/urgency.util';
             </section>
           }
 
-          <section class="organizer-panel xl:col-span-5">
+          <section class="organizer-panel organizer-panel--chart xl:col-span-5">
             <div class="flex items-start justify-between gap-3">
               <div>
                 <p class="organizer-panel-eyebrow">Performance</p>
@@ -213,6 +215,7 @@ import { buildUrgencyList } from '../../shared/organizer/urgency.util';
                 [points]="s.revenueOverTime"
                 [showLabels]="true"
                 color="#53B29A"
+                valueSuffix="MAD"
                 ariaLabel="Évolution des revenus sur 6 mois"
               />
             </div>
@@ -226,29 +229,124 @@ import { buildUrgencyList } from '../../shared/organizer/urgency.util';
             </div>
           </section>
 
-          <section class="organizer-panel xl:col-span-4">
-            <p class="organizer-panel-eyebrow">Alertes</p>
-            <h2 class="organizer-panel-title">À traiter</h2>
-            <div class="mt-4 space-y-3">
-              <div class="organizer-alert-card">
-                <p class="text-xs font-semibold uppercase tracking-wide text-text-secondary">Inscriptions récentes</p>
-                <app-mono-counter class="mt-1 block" [value]="recentRegistrations()" size="lg" />
-                <p class="mt-1 text-xs text-text-secondary">sur le mois en cours</p>
+          <section class="organizer-panel organizer-insight-panel xl:col-span-4">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <p class="organizer-panel-eyebrow">Alertes</p>
+                <h2 class="organizer-panel-title">À traiter</h2>
+                <p class="organizer-panel-subtitle">Signal fort du mois</p>
+              </div>
+              <span class="organizer-insight-icon" aria-hidden="true">
+                <lucide-angular [img]="icons.Bell" [size]="16"></lucide-angular>
+              </span>
+            </div>
+
+            <div class="organizer-insight-hero mt-5">
+              <div class="min-w-0">
+                <p class="organizer-insight-kicker">Inscriptions récentes</p>
+                <app-mono-counter class="mt-2 block" [value]="recentRegistrations()" size="xl" />
+                <p class="mt-2 text-xs text-text-secondary">sur le mois en cours</p>
+              </div>
+              <app-sparkline
+                class="shrink-0 self-end"
+                [values]="registrationSparkline()"
+                [width]="96"
+                [height]="40"
+                color="#2B8A72"
+                ariaLabel="Tendance inscriptions"
+              />
+            </div>
+
+            <div class="organizer-insight-meta mt-4">
+              <div class="organizer-insight-chip">
+                <span class="organizer-insight-chip-label">vs mois précédent</span>
+                <span
+                  class="organizer-insight-chip-value"
+                  [class.organizer-insight-chip-value--up]="registrationGrowthDelta() > 0"
+                  [class.organizer-insight-chip-value--down]="registrationGrowthDelta() < 0"
+                >
+                  {{ registrationGrowthLabel() }}
+                </span>
+              </div>
+              <div class="organizer-insight-chip">
+                <span class="organizer-insight-chip-label">Pic {{ peakRegistrationMonth() }}</span>
+                <span class="organizer-insight-chip-value">{{ peakRegistrationValue() }}</span>
               </div>
             </div>
+
+            <a routerLink="/organisateur/evenements" class="organizer-insight-link mt-auto">
+              Voir les événements
+              <lucide-angular [img]="icons.ChevronRight" [size]="14"></lucide-angular>
+            </a>
           </section>
 
-          <section class="organizer-panel xl:col-span-4">
-            <p class="organizer-panel-eyebrow">Tendance</p>
-            <h2 class="organizer-panel-title">Inscriptions</h2>
-            <p class="organizer-panel-subtitle">Flux mensuel</p>
-            <div class="mt-5 h-44">
-              <app-admin-area-chart
-                [points]="s.registrationsOverTime"
-                [showLabels]="true"
-                color="#6366F1"
-                ariaLabel="Évolution des inscriptions"
-              />
+          <section class="organizer-panel organizer-insight-panel organizer-insight-panel--bars organizer-panel--chart xl:col-span-4">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <p class="organizer-panel-eyebrow">Tendance</p>
+                <h2 class="organizer-panel-title">Inscriptions</h2>
+                <p class="organizer-panel-subtitle">Flux mensuel · histogramme</p>
+              </div>
+              <span class="organizer-insight-icon organizer-insight-icon--bars" aria-hidden="true">
+                <lucide-angular [img]="icons.Activity" [size]="16"></lucide-angular>
+              </span>
+            </div>
+
+            <div class="organizer-insight-statline mt-4">
+              <div>
+                <p class="organizer-insight-kicker">Ce mois</p>
+                <p class="organizer-insight-statline-value">{{ recentRegistrations() }}</p>
+              </div>
+              <span
+                class="organizer-insight-growth organizer-insight-growth--bars"
+                [class.organizer-insight-growth--up]="registrationGrowthDelta() > 0"
+                [class.organizer-insight-growth--down]="registrationGrowthDelta() < 0"
+              >
+                <lucide-angular [img]="icons.TrendingUp" [size]="13"></lucide-angular>
+                {{ registrationGrowthLabel() }}
+              </span>
+            </div>
+
+            <div
+              class="organizer-bar-chart mt-4"
+              role="img"
+              aria-label="Histogramme des inscriptions sur 6 mois"
+              [style.--bar-count]="registrationBars().length || 1"
+              (mouseleave)="hoveredBarLabel.set(null)"
+              (pointerleave)="hoveredBarLabel.set(null)"
+            >
+              @for (bar of registrationBars(); track bar.label) {
+                <div
+                  class="organizer-bar-chart-col"
+                  [class.organizer-bar-chart-col--active]="hoveredBarLabel() === bar.label"
+                  (mouseenter)="hoveredBarLabel.set(bar.label)"
+                  (mouseleave)="hoveredBarLabel.set(null)"
+                  (pointerenter)="hoveredBarLabel.set(bar.label)"
+                  (pointerleave)="hoveredBarLabel.set(null)"
+                  (focus)="hoveredBarLabel.set(bar.label)"
+                  (blur)="hoveredBarLabel.set(null)"
+                  tabindex="0"
+                  role="button"
+                  [attr.aria-label]="bar.label + ' : ' + bar.value + ' inscriptions'"
+                >
+                  <span class="organizer-bar-chart-value">{{ bar.value }}</span>
+                  <div class="organizer-bar-chart-track">
+                    <div
+                      class="organizer-bar-chart-fill"
+                      [class.organizer-bar-chart-fill--peak]="bar.isPeak"
+                      [class.organizer-bar-chart-fill--current]="bar.isCurrent"
+                      [style.height.%]="bar.heightPct"
+                    ></div>
+                    @if (hoveredBarLabel() === bar.label) {
+                      <div class="organizer-bar-chart-tooltip">
+                        <p class="organizer-bar-chart-tooltip-label">{{ bar.label }}</p>
+                        <p class="organizer-bar-chart-tooltip-value">{{ bar.value }} inscriptions</p>
+                      </div>
+                    }
+                  </div>
+                  <span class="organizer-bar-chart-label">{{ bar.shortLabel }}</span>
+                </div>
+              }
             </div>
           </section>
 
@@ -332,7 +430,9 @@ export class OrganizerDashboardPage implements OnDestroy {
     ArrowUpRight,
     Banknote,
     Users,
-    Ticket
+    Ticket,
+    Bell,
+    Activity
   };
 
   protected readonly loading = signal(true);
@@ -341,12 +441,55 @@ export class OrganizerDashboardPage implements OnDestroy {
   protected readonly occupancyByEvent = signal<Record<string, number>>({});
   protected readonly liveScanned = signal(0);
   protected readonly liveIssued = signal(0);
+  protected readonly hoveredBarLabel = signal<string | null>(null);
 
   private readonly destroy$ = new Subject<void>();
 
   protected readonly revenueSparkline = computed(() =>
     (this.stats()?.revenueOverTime ?? []).map((point) => point.value)
   );
+
+  protected readonly registrationSparkline = computed(() =>
+    (this.stats()?.registrationsOverTime ?? []).map((point) => point.value)
+  );
+
+  protected readonly registrationBars = computed(() => {
+    const points = this.stats()?.registrationsOverTime ?? [];
+    if (points.length === 0) return [];
+    const max = Math.max(1, ...points.map((p) => p.value));
+    const peakValue = Math.max(...points.map((p) => p.value));
+    const lastIndex = points.length - 1;
+    return points.map((point, index) => {
+      const parts = point.label.trim().split(/\s+/);
+      const shortLabel =
+        parts.length >= 2 && /^\d{4}$/.test(parts[parts.length - 1])
+          ? parts.slice(0, -1).join(' ')
+          : point.label;
+      return {
+        label: point.label,
+        shortLabel,
+        value: point.value,
+        heightPct: Math.max(8, Math.round((point.value / max) * 100)),
+        isPeak: point.value === peakValue && peakValue > 0,
+        isCurrent: index === lastIndex
+      };
+    });
+  });
+
+  protected readonly registrationGrowthDelta = computed(() => {
+    const points = this.stats()?.registrationsOverTime ?? [];
+    if (points.length < 2) return 0;
+    const prev = points[points.length - 2].value;
+    const last = points[points.length - 1].value;
+    if (prev === 0) return last > 0 ? 100 : 0;
+    return Math.round(((last - prev) / prev) * 100);
+  });
+
+  protected readonly peakRegistration = computed(() => {
+    const points = this.stats()?.registrationsOverTime ?? [];
+    if (points.length === 0) return { label: '—', value: 0 };
+    return points.reduce((best, point) => (point.value > best.value ? point : best), points[0]);
+  });
 
   protected readonly upcomingCount = computed(() => {
     const now = Date.now();
@@ -431,6 +574,20 @@ export class OrganizerDashboardPage implements OnDestroy {
   protected recentRegistrations(): number {
     const points = this.stats()?.registrationsOverTime ?? [];
     return points[points.length - 1]?.value ?? 0;
+  }
+
+  protected registrationGrowthLabel(): string {
+    const delta = this.registrationGrowthDelta();
+    if (delta === 0) return 'stable';
+    return delta > 0 ? `+${delta} %` : `${delta} %`;
+  }
+
+  protected peakRegistrationMonth(): string {
+    return this.peakRegistration().label;
+  }
+
+  protected peakRegistrationValue(): number {
+    return this.peakRegistration().value;
   }
 
   protected revenueGrowthLabel(): string {

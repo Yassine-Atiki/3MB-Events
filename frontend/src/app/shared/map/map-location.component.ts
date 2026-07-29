@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  NgZone,
   OnDestroy,
   afterNextRender,
   effect,
@@ -64,6 +65,7 @@ export class MapLocationComponent implements OnDestroy {
   private readonly mapHost = viewChild.required<ElementRef<HTMLDivElement>>('mapHost');
   private readonly nominatim = inject(NominatimService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly ngZone = inject(NgZone);
 
   protected readonly icons = { Search, MapPin, X };
   protected readonly searchQuery = signal('');
@@ -132,7 +134,7 @@ export class MapLocationComponent implements OnDestroy {
     });
 
     afterNextRender(() => {
-      this.createMap();
+      this.ngZone.runOutsideAngular(() => this.createMap());
     });
   }
 
@@ -206,10 +208,12 @@ export class MapLocationComponent implements OnDestroy {
 
     if (this.mode() === 'edit') {
       this.map.on('click', (event: L.LeafletMouseEvent) => {
-        this.placeMarker(event.latlng.lat, event.latlng.lng, {
-          pan: false,
-          reverse: true,
-          emit: true
+        this.ngZone.run(() => {
+          this.placeMarker(event.latlng.lat, event.latlng.lng, {
+            pan: false,
+            reverse: true,
+            emit: true
+          });
         });
       });
     }
@@ -303,7 +307,7 @@ export class MapLocationComponent implements OnDestroy {
         this.marker.on('dragend', () => {
           const position = this.marker?.getLatLng();
           if (!position) return;
-          this.afterMarkerMoved(position.lat, position.lng, true);
+          this.ngZone.run(() => this.afterMarkerMoved(position.lat, position.lng, true));
         });
       }
     }
@@ -330,7 +334,7 @@ export class MapLocationComponent implements OnDestroy {
   private reverseGeocode(latitude: number, longitude: number): void {
     const token = ++this.reverseToken;
     this.reverseBusy.set(true);
-    this.nominatim.reverse(latitude, longitude).subscribe({
+    this.nominatim.reverse(latitude, longitude).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (resolved) => {
         if (token !== this.reverseToken) return;
         this.reverseBusy.set(false);

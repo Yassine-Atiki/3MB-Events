@@ -1,16 +1,24 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 
 @Component({
   selector: 'app-occupancy-arc',
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
+  host: { class: 'occupancy-arc-host inline-flex' },
   template: `
     <div
-      class="relative inline-flex items-center justify-center"
+      class="occupancy-arc-root relative inline-flex items-center justify-center"
       [style.width.px]="size()"
       [style.height.px]="size()"
       role="img"
       [attr.aria-label]="ariaLabel()"
+      (mouseenter)="hovered.set(true)"
+      (mouseleave)="hovered.set(false)"
+      (pointerenter)="hovered.set(true)"
+      (pointerleave)="hovered.set(false)"
+      (focusin)="hovered.set(true)"
+      (focusout)="hovered.set(false)"
+      tabindex="0"
     >
       <svg [attr.width]="size()" [attr.height]="size()" class="block -rotate-90">
         <circle
@@ -20,6 +28,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
           fill="none"
           [attr.stroke]="trackColor()"
           [attr.stroke-width]="stroke()"
+          pointer-events="none"
         />
         <circle
           [attr.cx]="center()"
@@ -27,15 +36,16 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
           [attr.r]="radius()"
           fill="none"
           [attr.stroke]="accentColor()"
-          [attr.stroke-width]="stroke()"
+          [attr.stroke-width]="hovered() ? stroke() + 2 : stroke()"
           stroke-linecap="round"
           [attr.stroke-dasharray]="circumference()"
           [attr.stroke-dashoffset]="dashOffset()"
-          class="transition-[stroke-dashoffset] duration-700 ease-out"
+          class="transition-[stroke-dashoffset,stroke-width] duration-300 ease-out"
+          pointer-events="none"
         />
       </svg>
       @if (showLabel()) {
-        <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
           @if (label()) {
             <span class="text-[10px] font-medium uppercase tracking-wider text-text-secondary">{{ label() }}</span>
           }
@@ -53,6 +63,15 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
           }
         </div>
       }
+
+      @if (hovered()) {
+        <div class="occupancy-arc-tooltip" [style.--tip-accent]="accentColor()">
+          @if (label()) {
+            <p class="occupancy-arc-tooltip-label">{{ label() }}</p>
+          }
+          <p class="occupancy-arc-tooltip-value">{{ current() }} / {{ max() }} · {{ displayPercent() }}%</p>
+        </div>
+      }
     </div>
   `
 })
@@ -66,6 +85,8 @@ export class OccupancyArcComponent {
   readonly showRatio = input(false);
   readonly accent = input('#53B29A');
   readonly track = input('#E5E7EB');
+
+  protected readonly hovered = signal(false);
 
   protected readonly stroke = computed(() => this.strokeWidth());
   protected readonly center = computed(() => this.size() / 2);

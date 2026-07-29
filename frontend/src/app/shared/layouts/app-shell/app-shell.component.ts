@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, HostListener, NgZone, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import {
@@ -137,15 +138,26 @@ export class AppShellComponent {
   });
 
   constructor() {
-    this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe((e) => {
-      this.currentUrl.set((e as NavigationEnd).urlAfterRedirects);
-    });
+    this.router.events
+      .pipe(
+        filter((e) => e instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((e) => {
+        this.currentUrl.set((e as NavigationEnd).urlAfterRedirects);
+      });
 
     this.ngZone.runOutsideAngular(() => {
+      let ticking = false;
       const onScroll = (): void => {
-        const scrolled = window.scrollY > 16;
-        if (this.headerScrolled() === scrolled) return;
-        this.headerScrolled.set(scrolled);
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+          ticking = false;
+          const scrolled = window.scrollY > 16;
+          if (this.headerScrolled() === scrolled) return;
+          this.ngZone.run(() => this.headerScrolled.set(scrolled));
+        });
       };
 
       onScroll();

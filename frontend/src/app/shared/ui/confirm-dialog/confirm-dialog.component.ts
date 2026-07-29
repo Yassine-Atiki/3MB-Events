@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { AlertTriangle, LogOut, LucideAngularModule, Trash2 } from 'lucide-angular';
 
 import { ButtonComponent } from '../button/button.component';
@@ -7,6 +7,7 @@ import { ConfirmDialogService, ConfirmDialogTone } from './confirm-dialog.servic
 @Component({
   selector: 'app-ui-confirm-dialog',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [LucideAngularModule, ButtonComponent],
   template: `
     @if (dialog(); as d) {

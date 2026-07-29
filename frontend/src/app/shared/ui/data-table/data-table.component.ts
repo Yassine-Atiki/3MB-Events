@@ -1,4 +1,4 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 export interface DataTableColumn<T = unknown> {
   key: string;
@@ -31,6 +31,7 @@ const ACTION_TONE_CLASSES: Record<NonNullable<RowActionDef['tone']>, string> = {
 @Component({
   selector: 'app-ui-data-table',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './data-table.component.html'
 })
 export class DataTableComponent<T = unknown> {
@@ -126,6 +127,11 @@ export class DataTableComponent<T = unknown> {
 
   protected actionClasses(tone: RowActionDef['tone']): string {
     return ACTION_TONE_CLASSES[tone ?? 'default'];
+  }
+
+  protected trackRow(index: number, row: T): string | number {
+    const id = (row as Record<string, unknown>)['id'];
+    return typeof id === 'string' || typeof id === 'number' ? id : index;
   }
 
   private rawValue(row: T, key: string): unknown {

@@ -2,11 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   forwardRef,
-  HostListener,
+  inject,
   input,
+  NgZone,
   output,
   signal,
   viewChild
@@ -323,6 +325,8 @@ export class VenueAutocompleteComponent implements ControlValueAccessor {
   private onChange: (value: string) => void = () => {};
   private onTouched: () => void = () => {};
   private skipQuerySync = false;
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly ngZone = inject(NgZone);
 
   constructor() {
     effect(() => {
@@ -335,14 +339,27 @@ export class VenueAutocompleteComponent implements ControlValueAccessor {
         this.query.set(`${venue.name} — ${venue.city}`);
       }
     });
-  }
 
-  @HostListener('window:resize')
-  @HostListener('window:scroll')
-  protected onViewportChange(): void {
-    if (this.open()) {
-      this.updateDropdownPosition();
-    }
+    this.ngZone.runOutsideAngular(() => {
+      let ticking = false;
+      const onViewportChange = (): void => {
+        if (!this.open()) return;
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+          ticking = false;
+          if (!this.open()) return;
+          this.ngZone.run(() => this.updateDropdownPosition());
+        });
+      };
+
+      window.addEventListener('scroll', onViewportChange, { passive: true, capture: true });
+      window.addEventListener('resize', onViewportChange, { passive: true });
+      this.destroyRef.onDestroy(() => {
+        window.removeEventListener('scroll', onViewportChange, true);
+        window.removeEventListener('resize', onViewportChange);
+      });
+    });
   }
 
   writeValue(value: string | null): void {
