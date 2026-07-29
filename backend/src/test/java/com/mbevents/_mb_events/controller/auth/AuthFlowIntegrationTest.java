@@ -1,7 +1,6 @@
 package com.mbevents._mb_events.controller.auth;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -32,9 +31,6 @@ class AuthFlowIntegrationTest {
     @Autowired
     MockMvc mockMvc;
 
-    @Autowired
-    ObjectMapper objectMapper;
-
     @Test
     void registerLoginMeRefreshLogout() throws Exception {
         String email = "flow-" + System.currentTimeMillis() + "@test.com";
@@ -57,9 +53,9 @@ class AuthFlowIntegrationTest {
                 .andExpect(jsonPath("$.user.email").value(email))
                 .andReturn();
 
-        JsonNode registerBody = objectMapper.readTree(register.getResponse().getContentAsString());
-        String accessToken = registerBody.get("accessToken").asText();
-        String refreshToken = registerBody.get("refreshToken").asText();
+        String registerJson = register.getResponse().getContentAsString();
+        String accessToken = JsonPath.read(registerJson, "$.accessToken");
+        String refreshToken = JsonPath.read(registerJson, "$.refreshToken");
 
         mockMvc.perform(get("/api/auth/me")
                         .header("Authorization", "Bearer " + accessToken))
@@ -75,8 +71,7 @@ class AuthFlowIntegrationTest {
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andReturn();
 
-        String newAccess = objectMapper.readTree(refreshed.getResponse().getContentAsString())
-                .get("accessToken").asText();
+        String newAccess = JsonPath.read(refreshed.getResponse().getContentAsString(), "$.accessToken");
         assertThat(newAccess).isNotBlank();
 
         mockMvc.perform(post("/api/auth/logout")

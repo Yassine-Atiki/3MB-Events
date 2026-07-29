@@ -1,18 +1,19 @@
 # =============================================================================
 # 3MB Events — GitLab CI/CD
 # =============================================================================
-# Flow (unchanged architecture):
-#   build → docker (Hub) → deploy (Azure VM via SSH + Compose) → verify
+# Flow:
+#   build → test → docker (Hub) → deploy (Azure VM via SSH + Compose) → verify
 #
-# Improvements vs previous pipeline:
-#   - Maven / npm caches to cut dependency download time
-#   - Backend & frontend Docker builds run in parallel
-#   - Jobs skip when their paths did not change (no unnecessary Hub push / SSH)
-#   - Post-deploy health checks against web + API on the VM
+# - Maven / npm caches
+# - Backend & frontend Docker builds in parallel
+# - Path-filtered jobs (no unnecessary Hub push / SSH)
+# - Unit/integration tests gate Docker builds
+# - Post-deploy health checks
 # =============================================================================
 
 stages:
   - build
+  - test
   - docker
   - deploy
   - verify
@@ -20,14 +21,11 @@ stages:
 variables:
   BACKEND_IMAGE: yassineatq/3mb-events-backend
   FRONTEND_IMAGE: yassineatq/3mb-events-frontend
-  # Maven local repo under the project dir so GitLab can cache it
   MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
-  # BuildKit enables --cache-from layer reuse when rebuilding images
   DOCKER_BUILDKIT: "1"
 
 # -----------------------------------------------------------------------------
-# Reusable rule fragments (YAML anchors)
-# Path filters prevent rebuilding/redeploying on docs-only / unrelated commits.
+# Reusable rule fragments
 # -----------------------------------------------------------------------------
 
 .rules_main_backend: &rules_main_backend
@@ -42,7 +40,6 @@ variables:
       - frontend/**/*
       - .gitlab-ci.yml
 
-# Deploy when app code, images, or Compose wiring changed
 .rules_main_deploy: &rules_main_deploy
   - if: $CI_COMMIT_BRANCH == "main"
     changes:
@@ -53,7 +50,6 @@ variables:
       - .env.example
       - scripts/ci-vm-health-check.sh
 
-# Shared Docker-in-Docker setup for parallel image jobs
 .docker_job:
   image: docker:27
   services:
@@ -64,7 +60,6 @@ variables:
   before_script:
     - echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
 
-# Shared SSH setup for deploy + health-check (File-type CI variable = path to key)
 .ssh_job:
   image: alpine:latest
   before_script:
@@ -75,27 +70,33 @@ variables:
     - chmod 600 ~/.ssh/id_rsa
     - ssh-keyscan -H "$SERVER_IP" >> ~/.ssh/known_hosts
 
+.maven_cache: &maven_cache
+  key:
+    files:
+      - backend/pom.xml
+    prefix: maven
+  paths:
+    - .m2/repository
+  policy: pull-push
+
+.npm_cache: &npm_cache
+  key:
+    files:
+      - frontend/package-lock.json
+    prefix: npm
+  paths:
+    - frontend/.npm/
+  policy: pull-push
+
 #############################
 ## BUILD
 #############################
-# Kept as an early validation gate (fail fast before Docker).
-# Artifacts remain available for inspection; Dockerfiles still build images
-# from source (compose / Hub workflow unchanged).
 
 backend-build:
   stage: build
   image: maven:3.9.11-eclipse-temurin-21
   interruptible: true
-  # Cache Maven deps across pipelines on the same lock (pom.xml).
-  # Large win on Spring Boot dependency trees without changing the build command.
-  cache:
-    key:
-      files:
-        - backend/pom.xml
-      prefix: maven
-    paths:
-      - .m2/repository
-    policy: pull-push
+  cache: *maven_cache
   script:
     - cd backend
     - mvn clean package -DskipTests
@@ -109,16 +110,7 @@ frontend-build:
   stage: build
   image: node:22
   interruptible: true
-  # Cache npm download store keyed by lockfile. Prefer .npm over node_modules:
-  # npm ci deletes node_modules, so caching the download cache is more reliable.
-  cache:
-    key:
-      files:
-        - frontend/package-lock.json
-      prefix: npm
-    paths:
-      - frontend/.npm/
-    policy: pull-push
+  cache: *npm_cache
   script:
     - cd frontend
     - npm ci --cache .npm --prefer-offline
@@ -130,10 +122,43 @@ frontend-build:
   rules: *rules_main_frontend
 
 #############################
+## TEST (gate before Docker)
+#############################
+# Backend: JwtService unit + Spring/Testcontainers integration (needs DinD).
+# Frontend: Vitest via `ng test` (app + auth session restore).
+
+backend-test:
+  stage: test
+  image: maven:3.9.11-eclipse-temurin-21
+  interruptible: true
+  services:
+    - name: docker:27-dind
+      alias: docker
+  variables:
+    DOCKER_TLS_CERTDIR: ""
+    DOCKER_HOST: tcp://docker:2375
+    # Ryuk sidecar is flaky on some shared runners; safe to disable in CI
+    TESTCONTAINERS_RYUK_DISABLED: "true"
+  cache: *maven_cache
+  script:
+    - cd backend
+    - mvn test
+  rules: *rules_main_backend
+
+frontend-test:
+  stage: test
+  image: node:22
+  interruptible: true
+  cache: *npm_cache
+  script:
+    - cd frontend
+    - npm ci --cache .npm --prefer-offline
+    - npx ng test --watch=false
+  rules: *rules_main_frontend
+
+#############################
 ## DOCKER (parallel)
 #############################
-# Split former sequential docker-images job into two jobs so backend and
-# frontend images build/push concurrently when both change.
 
 docker-backend:
   extends: .docker_job
@@ -141,8 +166,8 @@ docker-backend:
   interruptible: true
   needs:
     - job: backend-build
+    - job: backend-test
   script:
-    # Pull previous :latest for layer cache; ignore failure on first push
     - docker pull "$BACKEND_IMAGE:latest" || true
     - |
       docker build \
@@ -161,6 +186,7 @@ docker-frontend:
   interruptible: true
   needs:
     - job: frontend-build
+    - job: frontend-test
   script:
     - docker pull "$FRONTEND_IMAGE:latest" || true
     - |
@@ -177,8 +203,6 @@ docker-frontend:
 #############################
 ## DEPLOY
 #############################
-# Same VM workflow: pull Compose images and recreate containers.
-# optional: true → deploy still runs when only one side (or only Compose) changed.
 
 deploy:
   extends: .ssh_job
@@ -201,8 +225,6 @@ deploy:
 #############################
 ## VERIFY (post-deploy health)
 #############################
-# Copies scripts/ci-vm-health-check.sh to the VM and runs it against localhost
-# ports from the server .env (web /health + api /actuator/health).
 
 health-check:
   extends: .ssh_job
