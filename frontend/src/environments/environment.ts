@@ -1,7 +1,7 @@
 export const environment = {
   production: false,
   apiUrl: '/api',
-  /** Backend geocode proxy (Photon / OSM, JWT required). */
+  /** Backend Nominatim proxy (JWT required) — routed via /api in dev and prod. */
   nominatimUrl: '/api/geocode',
   useMocks: false,
   /** Public Google OAuth Web client ID (safe in the browser). */

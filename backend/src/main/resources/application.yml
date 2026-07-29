@@ -55,7 +55,8 @@ app:
     pre-auth-ttl: ${APP_TOTP_PRE_AUTH_TTL:5m}
     max-verify-attempts: ${APP_TOTP_MAX_VERIFY_ATTEMPTS:5}
   geocode:
-    photon-base-url: ${APP_GEOCODE_PHOTON_URL:https://photon.komoot.io}
+    nominatim-base-url: ${APP_GEOCODE_NOMINATIM_URL:https://nominatim.openstreetmap.org}
+    contact-email: ${APP_GEOCODE_CONTACT_EMAIL:dev@3mbevents.com}
   stripe:
     secret-key: ${STRIPE_SECRET_KEY:}
     publishable-key: ${STRIPE_PUBLISHABLE_KEY:}

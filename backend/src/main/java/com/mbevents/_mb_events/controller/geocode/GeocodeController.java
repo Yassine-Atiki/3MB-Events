@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Authenticated geocoding proxy (Photon / OSM) so the SPA can geocode without browser CORS issues.
+ * Authenticated Nominatim proxy so the SPA can geocode without browser CORS issues.
  */
 @RestController
 @RequestMapping("/api/geocode")

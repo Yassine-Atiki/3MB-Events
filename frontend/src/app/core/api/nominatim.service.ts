@@ -36,13 +36,18 @@ export interface ResolvedAddress {
 }
 
 /**
- * Geocoding via the backend proxy (Photon / OpenStreetMap data).
+ * Geocoding via the backend Nominatim proxy (Morocco-scoped search).
  * Calls `/api/geocode` so the auth interceptor attaches JWT in dev and prod.
+ * Spaced ≥1s between outbound requests (Nominatim usage policy).
  */
 @Injectable({ providedIn: 'root' })
 export class NominatimService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = environment.nominatimUrl.replace(/\/$/, '');
+  private readonly minIntervalMs = 1000;
+
+  private queue: Promise<void> = Promise.resolve();
+  private lastRequestAt = 0;
 
   search(query: string, limit = 8): Observable<NominatimSearchResult[]> {
     const q = query.trim();
@@ -54,7 +59,9 @@ export class NominatimService {
       .set('q', q)
       .set('limit', String(limit));
 
-    return this.http.get<NominatimSearchResult[]>(`${this.baseUrl}/search`, { params }).pipe(
+    return this.enqueue(() =>
+      this.http.get<NominatimSearchResult[]>(`${this.baseUrl}/search`, { params })
+    ).pipe(
       map((results) => (Array.isArray(results) ? results : [])),
       catchError(() => of([] as NominatimSearchResult[]))
     );
@@ -65,14 +72,64 @@ export class NominatimService {
       .set('lat', String(latitude))
       .set('lon', String(longitude));
 
-    return this.http.get<NominatimSearchResult>(`${this.baseUrl}/reverse`, { params }).pipe(
-      map((raw) => (raw?.display_name ? mapNominatimToResolved(raw) : null)),
+    return this.enqueue(() =>
+      this.http.get<NominatimSearchResult>(`${this.baseUrl}/reverse`, { params })
+    ).pipe(
+      map((raw) => (raw ? mapNominatimToResolved(raw) : null)),
       catchError(() => of(null))
     );
   }
+
+  /** Serialise requests and wait for the policy gap before firing HTTP. */
+  private enqueue<T>(factory: () => Observable<T>): Observable<T> {
+    return new Observable<T>((subscriber) => {
+      let cancelled = false;
+      let innerSub: { unsubscribe(): void } | null = null;
+
+      const run = this.queue.then(async () => {
+        await this.waitSlot();
+        if (cancelled) return;
+        return new Promise<void>((resolve) => {
+          innerSub = factory().subscribe({
+            next: (value) => {
+              if (!cancelled) subscriber.next(value);
+            },
+            error: (error) => {
+              if (!cancelled) subscriber.error(error);
+              resolve();
+            },
+            complete: () => {
+              if (!cancelled) subscriber.complete();
+              resolve();
+            }
+          });
+        });
+      });
+
+      this.queue = run.then(
+        () => undefined,
+        () => undefined
+      );
+
+      return () => {
+        cancelled = true;
+        innerSub?.unsubscribe();
+      };
+    });
+  }
+
+  private waitSlot(): Promise<void> {
+    const wait = Math.max(0, this.minIntervalMs - (Date.now() - this.lastRequestAt));
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        this.lastRequestAt = Date.now();
+        resolve();
+      }, wait);
+    });
+  }
 }
 
-/** Prefer the full display line for the "Adresse" field (Google Maps style). */
+/** Prefer the full Nominatim display line for the "Adresse" field (Google Maps style). */
 export function mapNominatimToResolved(result: NominatimSearchResult): ResolvedAddress {
   const parts = result.address ?? {};
   const city =

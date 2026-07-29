@@ -2,7 +2,7 @@ export const environment = {
   production: true,
   /** Same-origin — nginx proxies /api/ to Spring (Docker / reverse proxy). */
   apiUrl: '/api',
-  /** Backend geocode proxy (Photon / OSM, JWT required). */
+  /** Backend Nominatim proxy (JWT required). */
   nominatimUrl: '/api/geocode',
   useMocks: false,
   /** Public Google OAuth Web client ID (safe in the browser). */
