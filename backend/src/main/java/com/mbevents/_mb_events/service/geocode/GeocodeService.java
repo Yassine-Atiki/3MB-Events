@@ -46,11 +46,14 @@ public class GeocodeService {
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(READ_TIMEOUT);
 
+        String userAgent = "3MB-Events/1.0 (" + this.referer + ", " + contactEmail + ")";
+        log.info("Nominatim proxy configured: baseUrl={}, User-Agent={}", baseUrl, userAgent);
+
         this.nominatim = RestClient.builder()
                 .baseUrl(baseUrl.replaceAll("/$", ""))
                 .requestFactory(requestFactory)
-                .defaultHeader("User-Agent", "3MB-Events/1.0 (" + contactEmail + ")")
-                .defaultHeader("Referer", this.referer)
+                .defaultHeader("User-Agent", userAgent)
+                .defaultHeader("Referer", this.referer + "/")
                 .defaultHeader("Accept", MediaType.APPLICATION_JSON_VALUE)
                 .build();
     }
