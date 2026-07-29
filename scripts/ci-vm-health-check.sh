@@ -1,17 +1,35 @@
 #!/usr/bin/env bash
 # Post-deploy health check for 3MB Events on the Azure VM.
 # Expects to run from the Compose project directory (~/3mb-events).
+#
+# Do NOT `source` the Compose .env: values like APP_TOTP_ISSUER=3MB Events
+# break bash (space → "Events: command not found"). Read only the ports we need.
 set -euo pipefail
 
 cd "${1:-$HOME/3mb-events}"
 
-if [ -f .env ]; then
-  set -a
-  # shellcheck disable=SC1091
-  . ./.env
-  set +a
-fi
+# Read KEY=value from .env without executing the file (handles spaces / quotes).
+env_get() {
+  local key="$1"
+  local file=".env"
+  [ -f "$file" ] || return 0
+  local line
+  line="$(grep -E "^[[:space:]]*${key}=" "$file" | tail -n 1 || true)"
+  [ -n "$line" ] || return 0
+  local value="${line#*=}"
+  # Strip surrounding single/double quotes
+  value="${value#\"}"
+  value="${value%\"}"
+  value="${value#\'}"
+  value="${value%\'}"
+  # Trim trailing CR (Windows) and spaces
+  value="${value%$'\r'}"
+  value="${value%"${value##*[![:space:]]}"}"
+  printf '%s' "$value"
+}
 
+WEB_PORT="$(env_get WEB_PORT)"
+SERVER_PORT="$(env_get SERVER_PORT)"
 WEB_PORT="${WEB_PORT:-8088}"
 SERVER_PORT="${SERVER_PORT:-8080}"
 MAX_ATTEMPTS="${HEALTHCHECK_ATTEMPTS:-36}"
