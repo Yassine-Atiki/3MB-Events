@@ -51,3 +51,6 @@ export type { StepItem } from './stepper-wizard/stepper-wizard.component';
 export { ToastContainerComponent } from './toast/toast-container.component';
 export { ToastService } from './toast/toast.service';
 export type { ToastType, ToastMessage } from './toast/toast.service';
+
+export { PageLoaderComponent } from './page-loader/page-loader.component';
+export { PageLoaderService } from './page-loader/page-loader.service';
