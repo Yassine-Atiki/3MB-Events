@@ -1,19 +1,101 @@
+# =============================================================================
+# 3MB Events — GitLab CI/CD
+# =============================================================================
+# Flow (unchanged architecture):
+#   build → docker (Hub) → deploy (Azure VM via SSH + Compose) → verify
+#
+# Improvements vs previous pipeline:
+#   - Maven / npm caches to cut dependency download time
+#   - Backend & frontend Docker builds run in parallel
+#   - Jobs skip when their paths did not change (no unnecessary Hub push / SSH)
+#   - Post-deploy health checks against web + API on the VM
+# =============================================================================
+
 stages:
   - build
   - docker
   - deploy
+  - verify
 
 variables:
   BACKEND_IMAGE: yassineatq/3mb-events-backend
   FRONTEND_IMAGE: yassineatq/3mb-events-frontend
+  # Maven local repo under the project dir so GitLab can cache it
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  # BuildKit enables --cache-from layer reuse when rebuilding images
+  DOCKER_BUILDKIT: "1"
+
+# -----------------------------------------------------------------------------
+# Reusable rule fragments (YAML anchors)
+# Path filters prevent rebuilding/redeploying on docs-only / unrelated commits.
+# -----------------------------------------------------------------------------
+
+.rules_main_backend: &rules_main_backend
+  - if: $CI_COMMIT_BRANCH == "main"
+    changes:
+      - backend/**/*
+      - .gitlab-ci.yml
+
+.rules_main_frontend: &rules_main_frontend
+  - if: $CI_COMMIT_BRANCH == "main"
+    changes:
+      - frontend/**/*
+      - .gitlab-ci.yml
+
+# Deploy when app code, images, or Compose wiring changed
+.rules_main_deploy: &rules_main_deploy
+  - if: $CI_COMMIT_BRANCH == "main"
+    changes:
+      - backend/**/*
+      - frontend/**/*
+      - docker-compose.yml
+      - .gitlab-ci.yml
+      - .env.example
+      - scripts/ci-vm-health-check.sh
+
+# Shared Docker-in-Docker setup for parallel image jobs
+.docker_job:
+  image: docker:27
+  services:
+    - docker:27-dind
+  variables:
+    DOCKER_TLS_CERTDIR: ""
+    DOCKER_HOST: tcp://docker:2375
+  before_script:
+    - echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+
+# Shared SSH setup for deploy + health-check (File-type CI variable = path to key)
+.ssh_job:
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache openssh-client curl
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
+    - cp "$SSH_PRIVATE_KEY" ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+    - ssh-keyscan -H "$SERVER_IP" >> ~/.ssh/known_hosts
 
 #############################
-## BACKEND BUILD
+## BUILD
 #############################
+# Kept as an early validation gate (fail fast before Docker).
+# Artifacts remain available for inspection; Dockerfiles still build images
+# from source (compose / Hub workflow unchanged).
 
 backend-build:
   stage: build
   image: maven:3.9.11-eclipse-temurin-21
+  interruptible: true
+  # Cache Maven deps across pipelines on the same lock (pom.xml).
+  # Large win on Spring Boot dependency trees without changing the build command.
+  cache:
+    key:
+      files:
+        - backend/pom.xml
+      prefix: maven
+    paths:
+      - .m2/repository
+    policy: pull-push
   script:
     - cd backend
     - mvn clean package -DskipTests
@@ -21,66 +103,114 @@ backend-build:
     paths:
       - backend/target/*.jar
     expire_in: 1 hour
-
-#############################
-## FRONTEND BUILD
-#############################
+  rules: *rules_main_backend
 
 frontend-build:
   stage: build
   image: node:22
+  interruptible: true
+  # Cache npm download store keyed by lockfile. Prefer .npm over node_modules:
+  # npm ci deletes node_modules, so caching the download cache is more reliable.
+  cache:
+    key:
+      files:
+        - frontend/package-lock.json
+      prefix: npm
+    paths:
+      - frontend/.npm/
+    policy: pull-push
   script:
     - cd frontend
-    - npm ci
+    - npm ci --cache .npm --prefer-offline
     - npm run build
   artifacts:
     paths:
       - frontend/dist/
     expire_in: 1 hour
+  rules: *rules_main_frontend
 
 #############################
-## DOCKER
+## DOCKER (parallel)
 #############################
+# Split former sequential docker-images job into two jobs so backend and
+# frontend images build/push concurrently when both change.
 
-docker-images:
+docker-backend:
+  extends: .docker_job
   stage: docker
-  image: docker:27
-  services:
-    - docker:27-dind
-  variables:
-    DOCKER_TLS_CERTDIR: ""
-    DOCKER_HOST: tcp://docker:2375
+  interruptible: true
   needs:
-    - backend-build
-    - frontend-build
-  before_script:
-    - echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+    - job: backend-build
   script:
-    - docker build -t "$BACKEND_IMAGE:latest" backend
+    # Pull previous :latest for layer cache; ignore failure on first push
+    - docker pull "$BACKEND_IMAGE:latest" || true
+    - |
+      docker build \
+        --build-arg BUILDKIT_INLINE_CACHE=1 \
+        --cache-from "$BACKEND_IMAGE:latest" \
+        -t "$BACKEND_IMAGE:latest" \
+        -t "$BACKEND_IMAGE:$CI_COMMIT_SHORT_SHA" \
+        backend
     - docker push "$BACKEND_IMAGE:latest"
-    - docker build -t "$FRONTEND_IMAGE:latest" frontend
+    - docker push "$BACKEND_IMAGE:$CI_COMMIT_SHORT_SHA"
+  rules: *rules_main_backend
+
+docker-frontend:
+  extends: .docker_job
+  stage: docker
+  interruptible: true
+  needs:
+    - job: frontend-build
+  script:
+    - docker pull "$FRONTEND_IMAGE:latest" || true
+    - |
+      docker build \
+        --build-arg BUILDKIT_INLINE_CACHE=1 \
+        --cache-from "$FRONTEND_IMAGE:latest" \
+        -t "$FRONTEND_IMAGE:latest" \
+        -t "$FRONTEND_IMAGE:$CI_COMMIT_SHORT_SHA" \
+        frontend
     - docker push "$FRONTEND_IMAGE:latest"
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
+    - docker push "$FRONTEND_IMAGE:$CI_COMMIT_SHORT_SHA"
+  rules: *rules_main_frontend
 
 #############################
 ## DEPLOY
 #############################
+# Same VM workflow: pull Compose images and recreate containers.
+# optional: true → deploy still runs when only one side (or only Compose) changed.
 
 deploy:
+  extends: .ssh_job
   stage: deploy
-  image: alpine:latest
   needs:
-    - docker-images
-  before_script:
-    - apk add --no-cache openssh-client
-    - mkdir -p ~/.ssh
-    - chmod 700 ~/.ssh
-    # GitLab File variable → $SSH_PRIVATE_KEY is a path, not the PEM content
-    - cp "$SSH_PRIVATE_KEY" ~/.ssh/id_rsa
-    - chmod 600 ~/.ssh/id_rsa
-    - ssh-keyscan -H "$SERVER_IP" >> ~/.ssh/known_hosts
+    - job: docker-backend
+      optional: true
+    - job: docker-frontend
+      optional: true
   script:
-    - ssh -o BatchMode=yes -o IdentitiesOnly=yes -i ~/.ssh/id_rsa "$SERVER_USER@$SERVER_IP" "cd ~/3mb-events && docker compose pull && docker compose up -d && docker image prune -f"
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
+    - |
+      ssh -o BatchMode=yes -o IdentitiesOnly=yes -i ~/.ssh/id_rsa \
+        "$SERVER_USER@$SERVER_IP" \
+        "cd ~/3mb-events && docker compose pull && docker compose up -d && docker image prune -f"
+  rules: *rules_main_deploy
+  environment:
+    name: production
+    url: $HEALTHCHECK_PUBLIC_URL
+
+#############################
+## VERIFY (post-deploy health)
+#############################
+# Copies scripts/ci-vm-health-check.sh to the VM and runs it against localhost
+# ports from the server .env (web /health + api /actuator/health).
+
+health-check:
+  extends: .ssh_job
+  stage: verify
+  needs:
+    - job: deploy
+  script:
+    - chmod +x scripts/ci-vm-health-check.sh
+    - scp -o BatchMode=yes -o IdentitiesOnly=yes -i ~/.ssh/id_rsa scripts/ci-vm-health-check.sh "$SERVER_USER@$SERVER_IP:~/3mb-events/ci-vm-health-check.sh"
+    - ssh -o BatchMode=yes -o IdentitiesOnly=yes -i ~/.ssh/id_rsa "$SERVER_USER@$SERVER_IP" "chmod +x ~/3mb-events/ci-vm-health-check.sh && ~/3mb-events/ci-vm-health-check.sh ~/3mb-events"
+  rules: *rules_main_deploy
