@@ -15,6 +15,7 @@ import com.mbevents._mb_events.entity.HostActivationToken;
 import com.mbevents._mb_events.entity.Organization;
 import com.mbevents._mb_events.entity.User;
 import com.mbevents._mb_events.enums.EventStatus;
+import com.mbevents._mb_events.enums.TicketStatus;
 import com.mbevents._mb_events.enums.UserRole;
 import com.mbevents._mb_events.enums.UserStatus;
 import com.mbevents._mb_events.exception.ConflictException;
@@ -28,6 +29,8 @@ import com.mbevents._mb_events.repository.EventRepository;
 import com.mbevents._mb_events.repository.HostActivationTokenRepository;
 import com.mbevents._mb_events.repository.PasswordResetTokenRepository;
 import com.mbevents._mb_events.repository.RefreshTokenRepository;
+import com.mbevents._mb_events.repository.TicketRepository;
+import com.mbevents._mb_events.repository.TicketTypeRepository;
 import com.mbevents._mb_events.repository.TotpRecoveryCodeRepository;
 import com.mbevents._mb_events.repository.UserRepository;
 import com.mbevents._mb_events.security.OwnershipGuard;
@@ -79,6 +82,8 @@ public class HostService {
     private final AppProperties appProperties;
     private final PasswordEncoder passwordEncoder;
     private final EventMapper eventMapper;
+    private final TicketRepository ticketRepository;
+    private final TicketTypeRepository ticketTypeRepository;
 
     @Transactional(readOnly = true)
     public List<HostResponse> listOrganizationHosts() {
@@ -279,22 +284,38 @@ public class HostService {
         return assignmentRepository.findActiveByHostId(host.getId()).stream()
                 .map(EventHostAssignment::getEvent)
                 .filter(this::isHostScannableEvent)
-                .map(eventMapper::toResponse)
+                .map(this::toHostDoorEventResponse)
                 .toList();
+    }
+
+    private EventResponse toHostDoorEventResponse(Event event) {
+        long scanned = ticketRepository.countByEvent_IdAndStatus(event.getId(), TicketStatus.USED);
+        long quantitySold = ticketTypeRepository.sumQuantitySoldByEventId(event.getId());
+        int capacity = event.getCapacity() != null ? event.getCapacity() : 0;
+        double occupancyRate = capacity <= 0 ? 0.0 : (double) quantitySold / (double) capacity;
+        return eventMapper.toResponse(event).toBuilder()
+                .scanned(scanned)
+                .quantitySold(quantitySold)
+                .occupancyRate(occupancyRate)
+                .build();
     }
 
     public boolean hasActiveAssignment(UUID hostId, UUID eventId) {
         return assignmentRepository.existsActiveAssignment(hostId, eventId);
     }
 
-    public void requireHostCanScanEvent(Event event) {
+    public void requireHostAssignedToEvent(Event event) {
         User host = ownershipGuard.currentUserEntity();
         if (host.getRole() != UserRole.HOST) {
             throw new ForbiddenException("Host access required", "FORBIDDEN");
         }
-        if (!hasActiveAssignment(host.getId(), event.getId())) {
+        if (event == null || event.getId() == null || !hasActiveAssignment(host.getId(), event.getId())) {
             throw new ForbiddenException("You are not assigned to this event", "FORBIDDEN");
         }
+    }
+
+    public void requireHostCanScanEvent(Event event) {
+        requireHostAssignedToEvent(event);
         if (!isHostScannableEvent(event)) {
             throw new ValidationException("This event is not open for scanning", "EVENT_NOT_SCANNABLE");
         }

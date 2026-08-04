@@ -81,6 +81,9 @@ public class SecurityConfig {
                                 "/api/public/registrations/**"
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/tickets/info").permitAll()
+                        // Door stats: HOST may read scan-stats for assigned events (service enforces assignment).
+                        .requestMatchers(HttpMethod.GET, "/api/events/*/scan-stats")
+                                .hasAnyRole("ADMIN", "ORGANIZER", "HOST")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/events", "/api/events/**",
                                 "/api/categories", "/api/categories/**",

@@ -31,4 +31,8 @@ export interface Event {
   publicRegistrationToken?: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Host door metrics (present on GET /api/host/events). */
+  scanned?: number;
+  quantitySold?: number;
+  occupancyRate?: number;
 }

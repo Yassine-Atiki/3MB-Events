@@ -31,6 +31,7 @@ import {
   RegistrationStatus,
   Ticket,
   TicketType,
+  EventScanStats,
   User,
   UserRole,
   UserStatus,
@@ -1613,18 +1614,25 @@ function handleTicketInfo(ctx: RouteContext): Record<string, unknown> {
   };
 }
 
-function handleEventScanStats(ctx: RouteContext): { eventId: string; scanned: number; issued: number; capacity: number } {
-  requireRole(ctx.currentUser, ['ORGANIZER', 'ADMIN']);
+function handleEventScanStats(ctx: RouteContext): EventScanStats {
+  requireRole(ctx.currentUser, ['ORGANIZER', 'ADMIN', 'HOST']);
   const event = findEventById(ctx.params['id']);
   if (!event) {
     throw new MockApiError(404, 'Événement introuvable.');
   }
   const eventTickets = mockTickets.filter((ticket) => ticket.eventId === event.id);
+  const issued = mockTicketTypes
+    .filter((type) => type.eventId === event.id)
+    .reduce((sum, type) => sum + type.quantitySold, 0);
+  const capacity = event.capacity;
   return {
     eventId: event.id,
     scanned: eventTickets.filter((ticket) => ticket.status === 'USED').length,
-    issued: eventTickets.length,
-    capacity: event.capacity
+    issued,
+    capacity,
+    registeredQuantity: issued,
+    registeredCount: eventTickets.length,
+    occupancyRate: capacity <= 0 ? 0 : issued / capacity
   };
 }
 

@@ -38,6 +38,11 @@ export interface Ticket {
 export interface EventScanStats {
   eventId: string;
   scanned: number;
+  /** Places vendues (sum of ticket-type quantitySold — same as organizer web occupancy). */
   issued: number;
   capacity: number;
+  registeredQuantity?: number;
+  registeredCount?: number;
+  /** Occupied / capacity in 0–1 (e.g. 0.06 = 6%). */
+  occupancyRate?: number;
 }

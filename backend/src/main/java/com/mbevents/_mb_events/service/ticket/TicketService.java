@@ -19,6 +19,7 @@ import com.mbevents._mb_events.mapper.TicketMapper;
 import com.mbevents._mb_events.repository.EventRepository;
 import com.mbevents._mb_events.repository.RegistrationRepository;
 import com.mbevents._mb_events.repository.TicketRepository;
+import com.mbevents._mb_events.repository.TicketTypeRepository;
 import com.mbevents._mb_events.security.OwnershipGuard;
 import com.mbevents._mb_events.service.host.HostService;
 import com.mbevents._mb_events.util.QrCodeGenerator;
@@ -44,6 +45,7 @@ public class TicketService {
     private final TicketRepository ticketRepository;
     private final EventRepository eventRepository;
     private final RegistrationRepository registrationRepository;
+    private final TicketTypeRepository ticketTypeRepository;
     private final QrCodeGenerator qrCodeGenerator;
     private final QrCodePayloadParser qrCodePayloadParser;
     private final TicketMapper ticketMapper;
@@ -138,19 +140,40 @@ public class TicketService {
         Event event = eventRepository.findById(eventId)
                 .orElseThrow(() -> new ResourceNotFoundException("Event not found"));
         if (ownershipGuard.isHost()) {
-            hostService.requireHostCanScanEvent(event);
+            hostService.requireHostAssignedToEvent(event);
         } else {
             ownershipGuard.requireEventReadAccess(event);
         }
+        return buildScanStats(event);
+    }
 
+    /**
+     * Host-only door stats (assignment checked). Same payload as {@link #getScanStats(UUID)}.
+     */
+    @Transactional(readOnly = true)
+    public EventScanStatsResponse getScanStatsForCurrentHost(UUID eventId) {
+        Event event = eventRepository.findById(eventId)
+                .orElseThrow(() -> new ResourceNotFoundException("Event not found"));
+        hostService.requireHostAssignedToEvent(event);
+        return buildScanStats(event);
+    }
+
+    public EventScanStatsResponse buildScanStats(Event event) {
+        UUID eventId = event.getId();
         long scanned = ticketRepository.countByEvent_IdAndStatus(eventId, TicketStatus.USED);
-        long issued = ticketRepository.countByEvent_Id(eventId);
+        long registeredCount = ticketRepository.countByEvent_Id(eventId);
+        // Align with organizer web: occupied seats = sum of ticket-type quantitySold.
+        long issued = ticketTypeRepository.sumQuantitySoldByEventId(eventId);
         int capacity = event.getCapacity() != null ? event.getCapacity() : 0;
+        double occupancyRate = capacity <= 0 ? 0.0 : (double) issued / (double) capacity;
         return EventScanStatsResponse.builder()
                 .eventId(eventId.toString())
                 .scanned(scanned)
                 .issued(issued)
                 .capacity(capacity)
+                .registeredQuantity(issued)
+                .registeredCount(registeredCount)
+                .occupancyRate(occupancyRate)
                 .build();
     }
 
