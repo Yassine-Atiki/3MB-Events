@@ -28,9 +28,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         // STOMP CONNECT still requires a valid JWT, and SUBSCRIBE is bound to that user.
         // SockJS: when the host TLS proxy strips Upgrade (common on Azure nginx), the browser
         // cannot open native wss://…/ws; SockJS falls back to HTTP xhr-streaming/polling.
+        // sessionCookieNeeded(false): API is JWT/stateless — requiring JSESSIONID made xhr_send 404.
         registry.addEndpoint("/ws")
                 .setAllowedOriginPatterns("*")
-                .withSockJS();
+                .withSockJS()
+                .setSessionCookieNeeded(false);
     }
 
     @Override

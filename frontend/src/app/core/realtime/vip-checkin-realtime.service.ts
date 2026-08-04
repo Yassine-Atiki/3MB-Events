@@ -75,8 +75,11 @@ export class VipCheckInRealtimeService {
 
     const sockJsUrl = resolveSockJsUrl();
     const client = new Client({
-      // SockJS (not raw brokerURL): tries WebSocket, then falls back to HTTP streaming.
-      webSocketFactory: () => new SockJS(sockJsUrl) as WebSocket,
+      // SockJS: try WebSocket, then HTTP xhr (skip iframe — blocked by X-Frame-Options: DENY).
+      webSocketFactory: () =>
+        new SockJS(sockJsUrl, undefined, {
+          transports: ['websocket', 'xhr-streaming', 'xhr-polling']
+        }) as WebSocket,
       connectHeaders: {
         Authorization: `Bearer ${accessToken}`
       },
