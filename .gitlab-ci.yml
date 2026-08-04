@@ -2,19 +2,23 @@
 # 3MB Events — GitLab CI/CD
 # =============================================================================
 # Flow:
-#   build → test → docker (Hub) → deploy (Azure VM via SSH + Compose) → verify
+#   security-pre (Trivy FS) → build → test → docker (Hub)
+#     → security-post (Trivy Image) → deploy (Azure VM) → verify
 #
 # - Maven / npm caches
 # - Backend & frontend Docker builds in parallel
 # - Path-filtered jobs (no unnecessary Hub push / SSH)
 # - Unit/integration tests gate Docker builds
+# - Trivy gates: filesystem before build ; images before deploy
 # - Post-deploy health checks
 # =============================================================================
 
 stages:
+  - security-pre
   - build
   - test
   - docker
+  - security-post
   - deploy
   - verify
 
@@ -23,6 +27,7 @@ variables:
   FRONTEND_IMAGE: yassineatq/3mb-events-frontend
   MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
   DOCKER_BUILDKIT: "1"
+  TRIVY_CACHE_DIR: "$CI_PROJECT_DIR/.trivycache"
 
 # -----------------------------------------------------------------------------
 # Reusable rule fragments
@@ -37,6 +42,14 @@ variables:
 .rules_main_frontend: &rules_main_frontend
   - if: $CI_COMMIT_BRANCH == "main"
     changes:
+      - frontend/**/*
+      - .gitlab-ci.yml
+
+# Filesystem scan: run when either app side (or CI config) changes
+.rules_main_security_fs: &rules_main_security_fs
+  - if: $CI_COMMIT_BRANCH == "main"
+    changes:
+      - backend/**/*
       - frontend/**/*
       - .gitlab-ci.yml
 
@@ -59,6 +72,19 @@ variables:
     DOCKER_HOST: tcp://docker:2375
   before_script:
     - echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+
+# Trivy image jobs: pull Hub tags with the same DOCKER_* credentials as .docker_job
+.trivy_image_job:
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  interruptible: true
+  cache:
+    key: trivy
+    paths:
+      - .trivycache/
+  before_script:
+    - trivy registry login -u "$DOCKER_USERNAME" -p "$DOCKER_PASSWORD" registry-1.docker.io
 
 .ssh_job:
   image: alpine:latest
@@ -87,6 +113,34 @@ variables:
   paths:
     - frontend/.npm/
   policy: pull-push
+
+.trivy_cache: &trivy_cache
+  key: trivy
+  paths:
+    - .trivycache/
+  policy: pull-push
+
+#############################
+## SECURITY-PRE (Trivy filesystem)
+#############################
+# Scans the repo for vulns / secrets / misconfigs before any build.
+# Fails the pipeline only on HIGH or CRITICAL findings.
+
+trivy-fs:
+  stage: security-pre
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  interruptible: true
+  cache: *trivy_cache
+  script:
+    - |
+      trivy fs \
+        --scanners vuln,secret,misconfig \
+        --severity HIGH,CRITICAL \
+        --exit-code 1 \
+        .
+  rules: *rules_main_security_fs
 
 #############################
 ## BUILD
@@ -201,16 +255,53 @@ docker-frontend:
   rules: *rules_main_frontend
 
 #############################
+## SECURITY-POST (Trivy image)
+#############################
+# Scan the immutable commit SHA tags just pushed to Docker Hub (not :latest).
+# Same severity gate as trivy-fs: fail only on HIGH / CRITICAL.
+
+trivy-backend:
+  extends: .trivy_image_job
+  stage: security-post
+  needs:
+    - job: docker-backend
+  script:
+    - |
+      trivy image \
+        --severity HIGH,CRITICAL \
+        --exit-code 1 \
+        "$BACKEND_IMAGE:$CI_COMMIT_SHORT_SHA"
+  rules: *rules_main_backend
+
+trivy-frontend:
+  extends: .trivy_image_job
+  stage: security-post
+  needs:
+    - job: docker-frontend
+  script:
+    - |
+      trivy image \
+        --severity HIGH,CRITICAL \
+        --exit-code 1 \
+        "$FRONTEND_IMAGE:$CI_COMMIT_SHORT_SHA"
+  rules: *rules_main_frontend
+
+#############################
 ## DEPLOY
 #############################
 
 deploy:
   extends: .ssh_job
   stage: deploy
+  # Include Trivy image jobs so `needs` does not skip security-post (stage order alone is not enough when needs is set).
   needs:
     - job: docker-backend
       optional: true
     - job: docker-frontend
+      optional: true
+    - job: trivy-backend
+      optional: true
+    - job: trivy-frontend
       optional: true
   script:
     - |

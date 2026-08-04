@@ -1339,6 +1339,12 @@ app-splash-cursor.auth-right-panel .splash-cursor-content {
   color: #c2410c;
 }
 
+.organizer-insight-icon--trophy {
+  background: color-mix(in srgb, #b45309 10%, white);
+  border-color: color-mix(in srgb, #b45309 22%, var(--color-hairline));
+  color: #b45309;
+}
+
 .organizer-insight-panel--bars {
   background:
     linear-gradient(
@@ -1347,6 +1353,171 @@ app-splash-cursor.auth-right-panel .splash-cursor-content {
       var(--color-organizer-surface) 42%
     );
   border-color: color-mix(in srgb, #c2410c 14%, var(--color-hairline));
+}
+
+/* —— Top événements · top 3 répartis sur toute la hauteur du panel —— */
+.organizer-leaderboard {
+  border-color: color-mix(in srgb, #b45309 12%, var(--color-hairline));
+  background:
+    linear-gradient(
+      165deg,
+      color-mix(in srgb, #b45309 5%, white),
+      var(--color-organizer-surface) 42%
+    );
+}
+
+.organizer-leaderboard-badge {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.75rem;
+  color: #92400e;
+  background: color-mix(in srgb, #b45309 10%, white);
+  border: 1px solid color-mix(in srgb, #b45309 22%, var(--color-hairline));
+}
+
+.organizer-lb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.organizer-lb-list > li {
+  flex: 1 1 0;
+  display: flex;
+  min-height: 0;
+}
+
+.organizer-lb-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.85rem;
+  text-decoration: none;
+  color: inherit;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, white 65%, var(--color-organizer-bg));
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.organizer-lb-row:hover {
+  background: white;
+  border-color: color-mix(in srgb, var(--color-brand-teal) 20%, var(--color-hairline));
+}
+
+.organizer-lb-row--lead {
+  border-color: color-mix(in srgb, #b45309 20%, var(--color-hairline));
+  background:
+    linear-gradient(
+      120deg,
+      color-mix(in srgb, #b45309 8%, white),
+      white 70%
+    );
+}
+
+.organizer-lb-medal {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--color-text-secondary);
+  background: color-mix(in srgb, var(--color-hairline) 65%, white);
+  border: 1px solid color-mix(in srgb, var(--color-hairline) 90%, transparent);
+}
+
+.organizer-lb-medal--gold {
+  color: #78350f;
+  background: linear-gradient(145deg, #fde68a, #f59e0b);
+  border-color: color-mix(in srgb, #b45309 30%, transparent);
+}
+
+.organizer-lb-medal--silver {
+  color: #334155;
+  background: linear-gradient(145deg, #f1f5f9, #94a3b8);
+  border-color: color-mix(in srgb, #64748b 28%, transparent);
+}
+
+.organizer-lb-medal--bronze {
+  color: #7c2d12;
+  background: linear-gradient(145deg, #fed7aa, #c2410c);
+  border-color: color-mix(in srgb, #9a3412 26%, transparent);
+}
+
+.organizer-lb-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.organizer-lb-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.organizer-lb-title {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.82rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
+}
+
+.organizer-lb-count {
+  flex-shrink: 0;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 0.95rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--color-brand-teal-dark);
+}
+
+.organizer-lb-row--lead .organizer-lb-count {
+  color: #92400e;
+}
+
+.organizer-lb-track {
+  height: 0.35rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-hairline) 75%, white);
+}
+
+.organizer-lb-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--color-brand-teal-dark), var(--color-brand-teal-light));
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.organizer-lb-row--lead .organizer-lb-fill {
+  background: linear-gradient(90deg, #b45309, #fbbf24);
 }
 
 .organizer-insight-growth--bars.organizer-insight-growth--up {
@@ -1649,32 +1820,6 @@ app-splash-cursor.auth-right-panel .splash-cursor-content {
   font-weight: 650;
   letter-spacing: 0.02em;
   color: var(--color-text-secondary);
-}
-
-.organizer-top-rank {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  border-radius: 0.75rem;
-  border: 1px solid var(--color-hairline);
-  background: color-mix(in srgb, var(--color-organizer-bg) 55%, white);
-  padding: 0.55rem 0.7rem;
-  font-size: 0.8rem;
-}
-
-.organizer-top-rank-bar {
-  height: 0.35rem;
-  flex: 1;
-  overflow: hidden;
-  border-radius: 9999px;
-  background: var(--color-hairline);
-}
-
-.organizer-top-rank-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--color-brand-teal), var(--color-brand-teal-light));
 }
 
 .organizer-program-track {

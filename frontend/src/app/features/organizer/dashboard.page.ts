@@ -11,6 +11,7 @@ import {
   Plus,
   Ticket,
   TrendingUp,
+  Trophy,
   Users
 } from 'lucide-angular';
 import { forkJoin, of, Subject, switchMap, timer } from 'rxjs';
@@ -350,25 +351,52 @@ import { buildUrgencyList } from '../../shared/organizer/urgency.util';
             </div>
           </section>
 
-          <section class="organizer-panel xl:col-span-4">
-            <p class="organizer-panel-eyebrow">Classement</p>
-            <h2 class="organizer-panel-title">Top événements</h2>
-            <p class="organizer-panel-subtitle">Par inscriptions</p>
-            <div class="mt-4 space-y-2">
-              @if (s.topEvents.length === 0) {
-                <p class="text-sm text-text-secondary">Aucune donnée pour l'instant.</p>
-              } @else {
-                @for (item of s.topEvents; track item.eventId; let i = $index) {
-                  <div class="organizer-top-rank">
-                    <span class="min-w-0 flex-1 truncate font-medium text-text-primary">{{ item.title }}</span>
-                    <span class="font-mono text-xs font-semibold tabular-nums text-brand-teal-dark">{{ item.registrations }}</span>
-                  </div>
-                  <div class="organizer-top-rank-bar -mt-1 mb-1">
-                    <div class="organizer-top-rank-fill" [style.width.%]="topEventWidth(item.registrations)"></div>
-                  </div>
-                }
-              }
+          <section class="organizer-panel organizer-insight-panel organizer-leaderboard xl:col-span-4">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <p class="organizer-panel-eyebrow">Classement</p>
+                <h2 class="organizer-panel-title">Top événements</h2>
+                <p class="organizer-panel-subtitle">Par inscriptions</p>
+              </div>
+              <span class="organizer-leaderboard-badge" aria-hidden="true">
+                <lucide-angular [img]="icons.Trophy" [size]="15"></lucide-angular>
+              </span>
             </div>
+
+            @if (s.topEvents.length === 0) {
+              <p class="mt-4 text-sm text-text-secondary">Aucune donnée pour l'instant.</p>
+            } @else {
+              <ol class="organizer-lb-list">
+                @for (item of s.topEvents.slice(0, 3); track item.eventId; let i = $index) {
+                  <li>
+                    <a
+                      class="organizer-lb-row"
+                      [class.organizer-lb-row--lead]="i === 0"
+                      [routerLink]="['/organisateur/evenements', item.eventId, 'statistiques']"
+                    >
+                      <span
+                        class="organizer-lb-medal"
+                        [class.organizer-lb-medal--gold]="i === 0"
+                        [class.organizer-lb-medal--silver]="i === 1"
+                        [class.organizer-lb-medal--bronze]="i === 2"
+                      >{{ i + 1 }}</span>
+                      <div class="organizer-lb-main">
+                        <div class="organizer-lb-line">
+                          <p class="organizer-lb-title" [title]="item.title">{{ item.title }}</p>
+                          <span class="organizer-lb-count">{{ item.registrations }}</span>
+                        </div>
+                        <div class="organizer-lb-track">
+                          <div
+                            class="organizer-lb-fill"
+                            [style.width.%]="topEventWidth(item.registrations)"
+                          ></div>
+                        </div>
+                      </div>
+                    </a>
+                  </li>
+                }
+              </ol>
+            }
           </section>
         </div>
 
@@ -432,7 +460,8 @@ export class OrganizerDashboardPage implements OnDestroy {
     Users,
     Ticket,
     Bell,
-    Activity
+    Activity,
+    Trophy
   };
 
   protected readonly loading = signal(true);
@@ -528,6 +557,7 @@ export class OrganizerDashboardPage implements OnDestroy {
     return Math.max(1, ...top.map((item) => item.registrations));
   });
 
+
   constructor() {
     const organizerId = this.authStore.user()?.id;
     if (!organizerId) {
@@ -570,6 +600,7 @@ export class OrganizerDashboardPage implements OnDestroy {
   protected topEventWidth(registrations: number): number {
     return Math.round((registrations / this.topEventMax()) * 100);
   }
+
 
   protected recentRegistrations(): number {
     const points = this.stats()?.registrationsOverTime ?? [];
