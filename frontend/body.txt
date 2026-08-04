@@ -1,1 +1,0 @@
-Can "Upgrade" only to "WebSocket".

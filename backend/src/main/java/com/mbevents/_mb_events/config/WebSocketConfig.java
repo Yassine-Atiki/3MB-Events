@@ -26,8 +26,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         // Handshake Origin is separate from HTTP CORS. Allow any browser origin here:
         // STOMP CONNECT still requires a valid JWT, and SUBSCRIBE is bound to that user.
-        // (APP_CORS_ORIGINS alone often omits http://localhost:8088 or www variants.)
-        registry.addEndpoint("/ws").setAllowedOriginPatterns("*");
+        // SockJS: when the host TLS proxy strips Upgrade (common on Azure nginx), the browser
+        // cannot open native wss://…/ws; SockJS falls back to HTTP xhr-streaming/polling.
+        registry.addEndpoint("/ws")
+                .setAllowedOriginPatterns("*")
+                .withSockJS();
     }
 
     @Override

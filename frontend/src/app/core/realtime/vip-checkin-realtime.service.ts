@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Client, IMessage } from '@stomp/stompjs';
+import SockJS from 'sockjs-client';
 import { combineLatest, distinctUntilChanged, map } from 'rxjs';
 
 import { AuthStore } from '../auth/auth.store';
@@ -20,6 +21,9 @@ export interface VipCheckInNotification {
 /**
  * Keeps an authenticated STOMP connection for organizers and surfaces VIP/VVIP
  * door check-ins as toasts + bell notifications.
+ *
+ * Uses SockJS so production still works when the host TLS proxy strips WebSocket
+ * Upgrade headers (native wss://…/ws → HTTP 400).
  */
 @Injectable({ providedIn: 'root' })
 export class VipCheckInRealtimeService {
@@ -69,9 +73,10 @@ export class VipCheckInRealtimeService {
   private connect(accessToken: string, organizerId: string): void {
     this.disconnect();
 
-    const brokerURL = resolveWsUrl();
+    const sockJsUrl = resolveSockJsUrl();
     const client = new Client({
-      brokerURL,
+      // SockJS (not raw brokerURL): tries WebSocket, then falls back to HTTP streaming.
+      webSocketFactory: () => new SockJS(sockJsUrl) as WebSocket,
       connectHeaders: {
         Authorization: `Bearer ${accessToken}`
       },
@@ -81,7 +86,7 @@ export class VipCheckInRealtimeService {
       onConnect: () => {
         const destination = `/topic/organizer.${organizerId}.vip-checkins`;
         client.subscribe(destination, (message) => this.onMessage(message));
-        console.info('[VIP realtime] connected', brokerURL, '→', destination);
+        console.info('[VIP realtime] connected', sockJsUrl, '→', destination);
       },
       onStompError: (frame) => {
         console.warn('[VIP realtime] STOMP error', frame.headers['message'], frame.body);
@@ -141,11 +146,10 @@ export class VipCheckInRealtimeService {
   }
 }
 
-function resolveWsUrl(): string {
+/** HTTP(S) base URL for SockJS (not ws://). Proxied by Angular / nginx as /ws. */
+function resolveSockJsUrl(): string {
   if (typeof window === 'undefined') {
-    return 'ws://localhost:8080/ws';
+    return 'http://localhost:8080/ws';
   }
-  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  // Dev: Angular proxy forwards /ws → backend. Prod: nginx proxies /ws → api.
-  return `${proto}//${window.location.host}/ws`;
+  return `${window.location.protocol}//${window.location.host}/ws`;
 }
