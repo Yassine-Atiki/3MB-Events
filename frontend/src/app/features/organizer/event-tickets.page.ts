@@ -19,6 +19,7 @@ import { ConfirmDialogService } from '../../shared/ui/confirm-dialog/confirm-dia
 const KIND_OPTIONS: SelectOption[] = [
   { value: 'STANDARD', label: 'Standard' },
   { value: 'VIP', label: 'VIP' },
+  { value: 'VVIP', label: 'VVIP' },
   { value: 'GRATUIT', label: 'Gratuit' },
   { value: 'EARLY_BIRD', label: 'Early Bird' },
   { value: 'GROUPE', label: 'Groupe' }
@@ -27,6 +28,7 @@ const KIND_OPTIONS: SelectOption[] = [
 const KIND_LABELS: Record<TicketTypeKind, string> = {
   STANDARD: 'Standard',
   VIP: 'VIP',
+  VVIP: 'VVIP',
   GRATUIT: 'Gratuit',
   EARLY_BIRD: 'Early Bird',
   GROUPE: 'Groupe'
@@ -101,7 +103,8 @@ const KIND_LABELS: Record<TicketTypeKind, string> = {
                     }
                   </p>
                   <p class="mt-2 font-mono text-sm tabular-nums text-brand-teal-dark">
-                    {{ ticket.quantitySold }} / {{ ticket.quantityTotal }} vendus
+                    {{ ticket.quantitySold }} / {{ ticket.quantityTotal }}
+                    {{ ticket.kind === 'GRATUIT' || ticket.price === 0 ? 'réservés' : 'vendus' }}
                   </p>
                 </div>
                 <app-occupancy-arc

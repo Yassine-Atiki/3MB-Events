@@ -1,0 +1,139 @@
+import { DestroyRef, Injectable, inject } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { Client, IMessage } from '@stomp/stompjs';
+import { combineLatest, distinctUntilChanged, map } from 'rxjs';
+
+import { AuthStore } from '../auth/auth.store';
+import { NotificationStore } from '../auth/notification.store';
+import { ToastService } from '../../shared/ui/toast/toast.service';
+
+export interface VipCheckInNotification {
+  eventId: string;
+  eventTitle: string;
+  participantFirstName: string;
+  participantLastName: string;
+  ticketTypeName: string;
+  kind: 'VIP' | 'VVIP';
+  checkedInAt: string;
+}
+
+/**
+ * Keeps an authenticated STOMP connection for organizers and surfaces VIP/VVIP
+ * door check-ins as toasts + bell notifications.
+ */
+@Injectable({ providedIn: 'root' })
+export class VipCheckInRealtimeService {
+  private readonly authStore = inject(AuthStore);
+  private readonly notificationStore = inject(NotificationStore);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private client: Client | null = null;
+  private started = false;
+
+  /** Call once from the organizer/admin shell. */
+  start(): void {
+    if (this.started) {
+      return;
+    }
+    this.started = true;
+
+    combineLatest([
+      toObservable(this.authStore.sessionReady),
+      toObservable(this.authStore.user),
+      toObservable(this.authStore.accessToken)
+    ])
+      .pipe(
+        map(([ready, user, token]) => ({
+          ready,
+          token,
+          userId: user?.id ?? null,
+          role: user?.role ?? null
+        })),
+        distinctUntilChanged(
+          (a, b) =>
+            a.ready === b.ready && a.token === b.token && a.userId === b.userId && a.role === b.role
+        ),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(({ ready, token, userId, role }) => {
+        if (ready && token && userId && role === 'ORGANIZER') {
+          this.connect(token, userId);
+        } else {
+          this.disconnect();
+        }
+      });
+  }
+
+  private connect(accessToken: string, organizerId: string): void {
+    this.disconnect();
+
+    const client = new Client({
+      brokerURL: resolveWsUrl(),
+      connectHeaders: {
+        Authorization: `Bearer ${accessToken}`
+      },
+      reconnectDelay: 4000,
+      heartbeatIncoming: 10000,
+      heartbeatOutgoing: 10000,
+      onConnect: () => {
+        client.subscribe(`/topic/organizer.${organizerId}.vip-checkins`, (message) =>
+          this.onMessage(message)
+        );
+      },
+      onStompError: () => {
+        // Reconnect is handled by the client; keep UX quiet.
+      }
+    });
+
+    this.client = client;
+    client.activate();
+  }
+
+  private disconnect(): void {
+    if (!this.client) {
+      return;
+    }
+    try {
+      void this.client.deactivate();
+    } catch {
+      /* ignore */
+    }
+    this.client = null;
+  }
+
+  private onMessage(message: IMessage): void {
+    if (!message.body) {
+      return;
+    }
+    let payload: VipCheckInNotification;
+    try {
+      payload = JSON.parse(message.body) as VipCheckInNotification;
+    } catch {
+      return;
+    }
+
+    const name = [payload.participantFirstName, payload.participantLastName]
+      .filter(Boolean)
+      .join(' ')
+      .trim() || 'Participant';
+    const kindLabel = payload.kind === 'VVIP' ? 'VVIP' : 'VIP';
+    const title = `${kindLabel} présent`;
+    const detail = `${name} · ${payload.ticketTypeName || kindLabel} · ${payload.eventTitle}`;
+
+    this.toast.info(`${title} — ${detail}`, 8000);
+    this.notificationStore.add({
+      title,
+      message: detail
+    });
+  }
+}
+
+function resolveWsUrl(): string {
+  if (typeof window === 'undefined') {
+    return 'ws://localhost:8080/ws';
+  }
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  // Dev: Angular proxy forwards /ws → backend. Prod: nginx proxies /ws → api.
+  return `${proto}//${window.location.host}/ws`;
+}

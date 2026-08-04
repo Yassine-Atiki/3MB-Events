@@ -9,6 +9,8 @@ import com.mbevents._mb_events.entity.Registration;
 import com.mbevents._mb_events.entity.Ticket;
 import com.mbevents._mb_events.enums.RegistrationStatus;
 import com.mbevents._mb_events.enums.TicketStatus;
+import com.mbevents._mb_events.enums.TicketTypeKind;
+import com.mbevents._mb_events.event.VipCheckInOccurredEvent;
 import com.mbevents._mb_events.exception.ConflictException;
 import com.mbevents._mb_events.exception.ForbiddenException;
 import com.mbevents._mb_events.exception.ResourceNotFoundException;
@@ -22,6 +24,7 @@ import com.mbevents._mb_events.service.host.HostService;
 import com.mbevents._mb_events.util.QrCodeGenerator;
 import com.mbevents._mb_events.util.QrCodePayloadParser;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -46,6 +49,7 @@ public class TicketService {
     private final TicketMapper ticketMapper;
     private final OwnershipGuard ownershipGuard;
     private final HostService hostService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public TicketResponse getById(String id) {
         Ticket ticket = loadTicket(id);
@@ -202,7 +206,40 @@ public class TicketService {
             registrationRepository.save(registration);
         }
 
+        publishVipCheckInIfNeeded(ticket);
+
         return ticketMapper.toResponse(ticket);
+    }
+
+    private void publishVipCheckInIfNeeded(Ticket ticket) {
+        var ticketType = ticket.getTicketType();
+        if (ticketType == null) {
+            return;
+        }
+        TicketTypeKind kind = ticketType.getKind();
+        if (kind != TicketTypeKind.VIP && kind != TicketTypeKind.VVIP) {
+            return;
+        }
+
+        Event event = ticket.getEvent();
+        if (event == null || event.getOrganizer() == null) {
+            return;
+        }
+
+        Registration registration = ticket.getRegistration();
+        String firstName = registration != null ? registration.getParticipantFirstName() : "";
+        String lastName = registration != null ? registration.getParticipantLastName() : "";
+
+        eventPublisher.publishEvent(new VipCheckInOccurredEvent(
+                event.getOrganizer().getId(),
+                event.getId(),
+                event.getTitle(),
+                firstName != null ? firstName : "",
+                lastName != null ? lastName : "",
+                ticketType.getName(),
+                kind,
+                ticket.getUsedAt() != null ? ticket.getUsedAt() : Instant.now()
+        ));
     }
 
     /**

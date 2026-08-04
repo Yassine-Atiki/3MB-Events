@@ -21,6 +21,7 @@ import {
 
 import { AuthStore } from '../../../core/auth/auth.store';
 import { NotificationStore } from '../../../core/auth/notification.store';
+import { VipCheckInRealtimeService } from '../../../core/realtime/vip-checkin-realtime.service';
 import { AvatarComponent } from '../../ui/avatar/avatar.component';
 import { ConfirmDialogComponent } from '../../ui/confirm-dialog/confirm-dialog.component';
 import { ConfirmDialogService } from '../../ui/confirm-dialog/confirm-dialog.service';
@@ -62,6 +63,7 @@ const ROLE_HOME: Record<string, string> = {
 export class AppShellComponent {
   protected readonly authStore = inject(AuthStore);
   protected readonly notificationStore = inject(NotificationStore);
+  private readonly vipCheckInRealtime = inject(VipCheckInRealtimeService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly ngZone = inject(NgZone);
@@ -138,6 +140,8 @@ export class AppShellComponent {
   });
 
   constructor() {
+    this.vipCheckInRealtime.start();
+
     this.router.events
       .pipe(
         filter((e) => e instanceof NavigationEnd),

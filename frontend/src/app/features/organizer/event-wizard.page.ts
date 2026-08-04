@@ -78,6 +78,7 @@ type CoverSource = 'url' | 'file';
 const TICKET_KIND_OPTIONS: SelectOption[] = [
   { value: 'STANDARD', label: 'Standard' },
   { value: 'VIP', label: 'VIP' },
+  { value: 'VVIP', label: 'VVIP' },
   { value: 'GRATUIT', label: 'Gratuit' },
   { value: 'EARLY_BIRD', label: 'Early Bird' },
   { value: 'GROUPE', label: 'Groupe' }
@@ -86,6 +87,7 @@ const TICKET_KIND_OPTIONS: SelectOption[] = [
 const TICKET_KIND_LABELS: Record<TicketTypeKind, string> = {
   STANDARD: 'Standard',
   VIP: 'VIP',
+  VVIP: 'VVIP',
   GRATUIT: 'Gratuit',
   EARLY_BIRD: 'Early Bird',
   GROUPE: 'Groupe'

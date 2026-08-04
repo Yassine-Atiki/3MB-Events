@@ -32,7 +32,7 @@ type UserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'PENDING_VERIFICATION';
 type EventStatus = 'BROUILLON' | 'EN_REVISION' | 'PUBLIE' | 'COMPLET' | 'ANNULE' | 'ARCHIVE';
 type EventVisibility = 'PUBLIC' | 'PRIVATE' | 'UNLISTED';
 type RegistrationStatus = 'PENDING' | 'CONFIRMED' | 'WAITLIST' | 'CANCELLED' | 'ATTENDED';
-type TicketTypeKind = 'STANDARD' | 'VIP' | 'GRATUIT' | 'EARLY_BIRD' | 'GROUPE';
+type TicketTypeKind = 'STANDARD' | 'VIP' | 'VVIP' | 'GRATUIT' | 'EARLY_BIRD' | 'GROUPE';
 type TicketStatus = 'VALID' | 'USED' | 'CANCELLED' | 'EXPIRED';
 type PaymentIntentStatus = 'REQUIRES_PAYMENT' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED';
 ```

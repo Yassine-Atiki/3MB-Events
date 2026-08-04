@@ -1,4 +1,4 @@
-export type TicketTypeKind = 'STANDARD' | 'VIP' | 'GRATUIT' | 'EARLY_BIRD' | 'GROUPE';
+export type TicketTypeKind = 'STANDARD' | 'VIP' | 'VVIP' | 'GRATUIT' | 'EARLY_BIRD' | 'GROUPE';
 
 export interface TicketType {
   id: string;
