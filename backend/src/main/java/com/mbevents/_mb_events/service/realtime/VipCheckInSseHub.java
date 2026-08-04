@@ -14,7 +14,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * In-memory SSE subscriptions for organizer VIP/VVIP door alerts.
- * Prefer SSE over SockJS/WebSocket when the host TLS proxy strips Upgrade headers.
  */
 @Slf4j
 @Component

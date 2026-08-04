@@ -24,8 +24,7 @@ public class OrganizerVipCheckInController {
 
     /**
      * Server-Sent Events stream for VIP/VVIP door scans.
-     * Uses the normal {@code /api} proxy path (JWT Authorization header) so it works
-     * when the host nginx does not forward WebSocket Upgrade headers.
+     * Same-origin {@code /api} proxy + JWT {@code Authorization} header.
      */
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> stream() {

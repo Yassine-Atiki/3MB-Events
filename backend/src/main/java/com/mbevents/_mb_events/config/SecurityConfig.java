@@ -90,8 +90,6 @@ public class SecurityConfig {
                                 "/actuator/health", "/actuator/info",
                                 "/swagger-ui/**", "/api-docs/**", "/v3/api-docs/**"
                         ).permitAll()
-                        // Handshake is authenticated in StompAuthChannelInterceptor (JWT on CONNECT)
-                        .requestMatchers("/ws", "/ws/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(ex -> ex

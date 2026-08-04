@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Payload pushed over STOMP when a VIP/VVIP ticket is scanned at the door.
+ * Payload pushed over SSE when a VIP/VVIP ticket is scanned at the door.
  */
 public record VipCheckInNotification(
         UUID eventId,

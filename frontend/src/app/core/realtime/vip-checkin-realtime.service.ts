@@ -18,8 +18,8 @@ export interface VipCheckInNotification {
 }
 
 /**
- * Organizer VIP/VVIP door alerts via Server-Sent Events on /api
- * (avoids broken host WebSocket Upgrade / SockJS behind nginx).
+ * Organizer VIP/VVIP door alerts via Server-Sent Events
+ * ({@code GET /api/organizer/vip-checkins/stream}).
  */
 @Injectable({ providedIn: 'root' })
 export class VipCheckInRealtimeService {
