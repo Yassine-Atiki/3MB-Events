@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # ---- Build Angular SPA ----
-FROM node:22-alpine AS build
+# node:22 is compatible with Angular 21; alpine3.23 aligns OS with backend runtime.
+FROM node:22-alpine3.23 AS build
 
 WORKDIR /app
 
@@ -12,7 +13,12 @@ COPY . .
 RUN npm run build
 
 # ---- Serve with nginx ----
-FROM nginx:1.27-alpine AS runtime
+# Was nginx:1.27-alpine (Alpine 3.21.x → OpenSSL CRITICAL + many HIGH).
+# Pin stable nginx on Alpine 3.23 to clear base-image CVEs without touching the SPA.
+FROM nginx:1.28.3-alpine3.23 AS runtime
+
+# Apply any package fixes published after this image digest was built.
+RUN apk upgrade --no-cache
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist/3mb-events/browser /usr/share/nginx/html
