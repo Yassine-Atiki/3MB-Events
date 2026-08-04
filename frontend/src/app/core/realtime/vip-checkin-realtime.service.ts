@@ -1,9 +1,8 @@
 import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { Client, IMessage } from '@stomp/stompjs';
-import SockJS from 'sockjs-client';
 import { combineLatest, distinctUntilChanged, map } from 'rxjs';
 
+import { environment } from '../../../environments/environment';
 import { AuthStore } from '../auth/auth.store';
 import { NotificationStore } from '../auth/notification.store';
 import { ToastService } from '../../shared/ui/toast/toast.service';
@@ -19,11 +18,8 @@ export interface VipCheckInNotification {
 }
 
 /**
- * Keeps an authenticated STOMP connection for organizers and surfaces VIP/VVIP
- * door check-ins as toasts + bell notifications.
- *
- * Uses SockJS so production still works when the host TLS proxy strips WebSocket
- * Upgrade headers (native wss://…/ws → HTTP 400).
+ * Organizer VIP/VVIP door alerts via Server-Sent Events on /api
+ * (avoids broken host WebSocket Upgrade / SockJS behind nginx).
  */
 @Injectable({ providedIn: 'root' })
 export class VipCheckInRealtimeService {
@@ -33,8 +29,9 @@ export class VipCheckInRealtimeService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly ngZone = inject(NgZone);
 
-  private client: Client | null = null;
   private started = false;
+  private abort: AbortController | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Call once from the organizer/admin shell. */
   start(): void {
@@ -63,70 +60,83 @@ export class VipCheckInRealtimeService {
       )
       .subscribe(({ ready, token, userId, role }) => {
         if (ready && token && userId && role === 'ORGANIZER') {
-          this.connect(token, userId);
+          this.connect(token);
         } else {
           this.disconnect();
         }
       });
   }
 
-  private connect(accessToken: string, organizerId: string): void {
+  private connect(accessToken: string): void {
     this.disconnect();
 
-    const sockJsUrl = resolveSockJsUrl();
-    const client = new Client({
-      // SockJS: try WebSocket, then HTTP xhr (skip iframe — blocked by X-Frame-Options: DENY).
-      webSocketFactory: () =>
-        new SockJS(sockJsUrl, undefined, {
-          transports: ['websocket', 'xhr-streaming', 'xhr-polling']
-        }) as WebSocket,
-      connectHeaders: {
-        Authorization: `Bearer ${accessToken}`
-      },
-      reconnectDelay: 4000,
-      heartbeatIncoming: 10000,
-      heartbeatOutgoing: 10000,
-      onConnect: () => {
-        const destination = `/topic/organizer.${organizerId}.vip-checkins`;
-        client.subscribe(destination, (message) => this.onMessage(message));
-        console.info('[VIP realtime] connected', sockJsUrl, '→', destination);
-      },
-      onStompError: (frame) => {
-        console.warn('[VIP realtime] STOMP error', frame.headers['message'], frame.body);
-      },
-      onWebSocketError: (event) => {
-        console.warn('[VIP realtime] WebSocket error', event);
-      },
-      onDisconnect: () => {
-        console.info('[VIP realtime] disconnected');
+    const abort = new AbortController();
+    this.abort = abort;
+    const url = `${environment.apiUrl}/organizer/vip-checkins/stream`;
+
+    void this.readStream(url, accessToken, abort).catch((err: unknown) => {
+      if (abort.signal.aborted) {
+        return;
       }
+      console.warn('[VIP realtime] SSE error', err);
+      this.scheduleReconnect(accessToken);
+    });
+  }
+
+  private async readStream(url: string, accessToken: string, abort: AbortController): Promise<void> {
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Accept: 'text/event-stream'
+      },
+      signal: abort.signal,
+      cache: 'no-store'
     });
 
-    this.client = client;
-    client.activate();
+    if (!response.ok || !response.body) {
+      throw new Error(`SSE HTTP ${response.status}`);
+    }
+
+    console.info('[VIP realtime] SSE connected', url);
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (!abort.signal.aborted) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      buffer = this.consumeSseBuffer(buffer);
+    }
+
+    if (!abort.signal.aborted) {
+      throw new Error('SSE stream closed');
+    }
   }
 
-  private disconnect(): void {
-    if (!this.client) {
-      return;
+  /** Parse complete SSE events from the buffer; return the remainder. */
+  private consumeSseBuffer(buffer: string): string {
+    const parts = buffer.split('\n\n');
+    const rest = parts.pop() ?? '';
+    for (const raw of parts) {
+      const event = parseSseEvent(raw);
+      if (event?.event === 'vip-checkin' && event.data) {
+        this.onVipPayload(event.data);
+      }
     }
-    try {
-      void this.client.deactivate();
-    } catch {
-      /* ignore */
-    }
-    this.client = null;
+    return rest;
   }
 
-  private onMessage(message: IMessage): void {
-    if (!message.body) {
-      return;
-    }
+  private onVipPayload(rawJson: string): void {
     let payload: VipCheckInNotification;
     try {
-      payload = JSON.parse(message.body) as VipCheckInNotification;
+      payload = JSON.parse(rawJson) as VipCheckInNotification;
     } catch {
-      console.warn('[VIP realtime] invalid payload', message.body);
+      console.warn('[VIP realtime] invalid SSE payload', rawJson);
       return;
     }
 
@@ -138,7 +148,6 @@ export class VipCheckInRealtimeService {
     const title = `${kindLabel} présent`;
     const detail = `${name} · ${payload.ticketTypeName || kindLabel} · ${payload.eventTitle}`;
 
-    // STOMP callbacks run outside Angular; force UI updates for toast + bell.
     this.ngZone.run(() => {
       this.toast.info(`${title} — ${detail}`, 8000);
       this.notificationStore.add({
@@ -147,12 +156,46 @@ export class VipCheckInRealtimeService {
       });
     });
   }
+
+  private scheduleReconnect(accessToken: string): void {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+    }
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (this.authStore.accessToken() === accessToken && this.authStore.user()?.role === 'ORGANIZER') {
+        this.connect(accessToken);
+      }
+    }, 4000);
+  }
+
+  private disconnect(): void {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.abort) {
+      this.abort.abort();
+      this.abort = null;
+    }
+  }
 }
 
-/** HTTP(S) base URL for SockJS (not ws://). Proxied by Angular / nginx as /ws. */
-function resolveSockJsUrl(): string {
-  if (typeof window === 'undefined') {
-    return 'http://localhost:8080/ws';
+function parseSseEvent(raw: string): { event: string; data: string } | null {
+  let event = 'message';
+  const dataLines: string[] = [];
+  for (const line of raw.split('\n')) {
+    if (line.startsWith(':') || line.trim() === '') {
+      continue;
+    }
+    if (line.startsWith('event:')) {
+      event = line.slice(6).trim();
+    } else if (line.startsWith('data:')) {
+      dataLines.push(line.slice(5).trim());
+    }
   }
-  return `${window.location.protocol}//${window.location.host}/ws`;
+  if (dataLines.length === 0) {
+    return null;
+  }
+  return { event, data: dataLines.join('\n') };
 }
