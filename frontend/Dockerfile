@@ -12,25 +12,19 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-# ---- Serve with nginx ----
-# Was nginx:1.27-alpine (Alpine 3.21.x → OpenSSL CRITICAL + many HIGH).
-# Pin stable nginx on Alpine 3.23 to clear base-image CVEs without touching the SPA.
-FROM nginx:1.28.3-alpine3.23 AS runtime
+# ---- Serve with nginx (Alpine package, not official nginx image) ----
+# Official nginx:*-alpine pins optional modules to an older nginx apk revision,
+# which blocks security upgrades and left the web container crash-looping after
+# apk del/upgrade. A plain Alpine runtime installs the patched nginx from the
+# distro repos (1.28.3-r6+) without those module pins.
+FROM alpine:3.23 AS runtime
 
-# Official image ships nginx 1.28.3-r1 + optional modules pinned to that revision.
-# Alpine 3.23 has patched nginx >= 1.28.3-r6 (CVE-2026-42055 / 42533 / 49975 / 60005 / 9256).
-# Drop unused modules (SPA static + reverse-proxy only) so apk can upgrade nginx cleanly.
-RUN apk update \
-    && apk upgrade --no-cache \
-    && apk del \
-         nginx-module-acme \
-         nginx-module-geoip \
-         nginx-module-image-filter \
-         nginx-module-njs \
-         nginx-module-xslt \
-    && apk add --no-cache --upgrade "nginx>=1.28.3-r6"
+RUN apk add --no-cache nginx \
+    && mkdir -p /usr/share/nginx/html /run/nginx \
+    && rm -f /etc/nginx/http.d/default.conf
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx.main.conf /etc/nginx/nginx.conf
+COPY nginx.conf /etc/nginx/http.d/default.conf
 COPY --from=build /app/dist/3mb-events/browser /usr/share/nginx/html
 
 EXPOSE 80
