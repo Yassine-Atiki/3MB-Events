@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable, NgZone, inject } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Client, IMessage } from '@stomp/stompjs';
 import { combineLatest, distinctUntilChanged, map } from 'rxjs';
@@ -27,6 +27,7 @@ export class VipCheckInRealtimeService {
   private readonly notificationStore = inject(NotificationStore);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly ngZone = inject(NgZone);
 
   private client: Client | null = null;
   private started = false;
@@ -68,8 +69,9 @@ export class VipCheckInRealtimeService {
   private connect(accessToken: string, organizerId: string): void {
     this.disconnect();
 
+    const brokerURL = resolveWsUrl();
     const client = new Client({
-      brokerURL: resolveWsUrl(),
+      brokerURL,
       connectHeaders: {
         Authorization: `Bearer ${accessToken}`
       },
@@ -77,12 +79,18 @@ export class VipCheckInRealtimeService {
       heartbeatIncoming: 10000,
       heartbeatOutgoing: 10000,
       onConnect: () => {
-        client.subscribe(`/topic/organizer.${organizerId}.vip-checkins`, (message) =>
-          this.onMessage(message)
-        );
+        const destination = `/topic/organizer.${organizerId}.vip-checkins`;
+        client.subscribe(destination, (message) => this.onMessage(message));
+        console.info('[VIP realtime] connected', brokerURL, '→', destination);
       },
-      onStompError: () => {
-        // Reconnect is handled by the client; keep UX quiet.
+      onStompError: (frame) => {
+        console.warn('[VIP realtime] STOMP error', frame.headers['message'], frame.body);
+      },
+      onWebSocketError: (event) => {
+        console.warn('[VIP realtime] WebSocket error', event);
+      },
+      onDisconnect: () => {
+        console.info('[VIP realtime] disconnected');
       }
     });
 
@@ -110,6 +118,7 @@ export class VipCheckInRealtimeService {
     try {
       payload = JSON.parse(message.body) as VipCheckInNotification;
     } catch {
+      console.warn('[VIP realtime] invalid payload', message.body);
       return;
     }
 
@@ -121,10 +130,13 @@ export class VipCheckInRealtimeService {
     const title = `${kindLabel} présent`;
     const detail = `${name} · ${payload.ticketTypeName || kindLabel} · ${payload.eventTitle}`;
 
-    this.toast.info(`${title} — ${detail}`, 8000);
-    this.notificationStore.add({
-      title,
-      message: detail
+    // STOMP callbacks run outside Angular; force UI updates for toast + bell.
+    this.ngZone.run(() => {
+      this.toast.info(`${title} — ${detail}`, 8000);
+      this.notificationStore.add({
+        title,
+        message: detail
+      });
     });
   }
 }

@@ -32,6 +32,7 @@ public class VipCheckInRealtimePublisher {
                 + event.organizerId()
                 + StompAuthChannelInterceptor.VIP_CHECKINS_SUFFIX;
         messagingTemplate.convertAndSend(destination, payload);
-        log.debug("Published VIP check-in to {}", destination);
+        log.info("Published VIP/VVIP check-in to {} (event={}, kind={})",
+                destination, event.eventId(), event.kind());
     }
 }

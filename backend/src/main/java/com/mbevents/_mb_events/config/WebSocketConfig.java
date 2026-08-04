@@ -15,7 +15,6 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final StompAuthChannelInterceptor stompAuthChannelInterceptor;
-    private final AppProperties appProperties;
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
@@ -25,9 +24,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        String[] origins = appProperties.getCors().getAllowedOrigins().split("\\s*,\\s*");
-        registry.addEndpoint("/ws")
-                .setAllowedOriginPatterns(origins);
+        // Handshake Origin is separate from HTTP CORS. Allow any browser origin here:
+        // STOMP CONNECT still requires a valid JWT, and SUBSCRIBE is bound to that user.
+        // (APP_CORS_ORIGINS alone often omits http://localhost:8088 or www variants.)
+        registry.addEndpoint("/ws").setAllowedOriginPatterns("*");
     }
 
     @Override

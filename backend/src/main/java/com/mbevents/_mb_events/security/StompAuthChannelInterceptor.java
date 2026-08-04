@@ -1,6 +1,7 @@
 package com.mbevents._mb_events.security;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.NonNull;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
@@ -13,11 +14,14 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
+import java.security.Principal;
+
 /**
  * Authenticates STOMP CONNECT with the same JWT access token used by the REST API
  * ({@code Authorization: Bearer …} header). Restricts SUBSCRIBE to the caller's own
  * organizer topic so organizers cannot listen to other accounts.
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class StompAuthChannelInterceptor implements ChannelInterceptor {
@@ -61,12 +65,15 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
                 null,
                 principal.getAuthorities()
         );
+        // Required so the Principal is kept on the WebSocket session for later SUBSCRIBE frames.
+        accessor.setLeaveMutable(true);
         accessor.setUser(authentication);
+        log.debug("STOMP CONNECT authenticated for organizer {}", principal.getId());
     }
 
     private void authorizeSubscribe(StompHeaderAccessor accessor) {
-        Authentication authentication = (Authentication) accessor.getUser();
-        if (authentication == null || !(authentication.getPrincipal() instanceof UserPrincipal principal)) {
+        UserPrincipal principal = resolvePrincipal(accessor.getUser());
+        if (principal == null) {
             throw new IllegalArgumentException("Unauthenticated WebSocket SUBSCRIBE");
         }
 
@@ -77,7 +84,19 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
 
         String expected = ORGANIZER_TOPIC_PREFIX + principal.getId() + VIP_CHECKINS_SUFFIX;
         if (!expected.equals(destination)) {
+            log.warn("Rejected STOMP SUBSCRIBE to {} (expected {})", destination, expected);
             throw new IllegalArgumentException("Forbidden WebSocket subscription");
         }
+    }
+
+    private static UserPrincipal resolvePrincipal(Principal user) {
+        if (user instanceof Authentication authentication
+                && authentication.getPrincipal() instanceof UserPrincipal principal) {
+            return principal;
+        }
+        if (user instanceof UserPrincipal principal) {
+            return principal;
+        }
+        return null;
     }
 }

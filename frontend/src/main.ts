@@ -1,3 +1,6 @@
+// @stomp/stompjs (and some Node-oriented deps) expect `global` in the browser.
+(window as unknown as { global: Window }).global = window;
+
 import { bootstrapApplication } from '@angular/platform-browser';
 import { appConfig } from './app/app.config';
 import { App } from './app/app';
