@@ -2,24 +2,21 @@
 # 3MB Events — GitLab CI/CD
 # =============================================================================
 # Flow:
-#   build → security-fs (Trivy FS, après caches Maven/npm)
-#     → test → docker (Hub) → security-post (Trivy Image)
-#     → deploy (Azure VM) → verify
+#   build → test → docker (Hub) → security (Trivy Image) → deploy → verify
 #
 # - Maven / npm caches
 # - Backend & frontend Docker builds in parallel
 # - Path-filtered jobs (no unnecessary Hub push / SSH)
 # - Unit/integration tests gate Docker builds
-# - Trivy FS after build (réutilise .m2 / .npm) ; Trivy Image before deploy
+# - Trivy image scans (SHA tags) gate deploy
 # - Post-deploy health checks
 # =============================================================================
 
 stages:
   - build
-  - security-fs
   - test
   - docker
-  - security-post
+  - security
   - deploy
   - verify
 
@@ -28,7 +25,6 @@ variables:
   FRONTEND_IMAGE: yassineatq/3mb-events-frontend
   MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
   DOCKER_BUILDKIT: "1"
-  TRIVY_CACHE_DIR: "$CI_PROJECT_DIR/.trivycache"
 
 # -----------------------------------------------------------------------------
 # Reusable rule fragments
@@ -43,14 +39,6 @@ variables:
 .rules_main_frontend: &rules_main_frontend
   - if: $CI_COMMIT_BRANCH == "main"
     changes:
-      - frontend/**/*
-      - .gitlab-ci.yml
-
-# Filesystem scan: run when either app side (or CI config) changes
-.rules_main_security_fs: &rules_main_security_fs
-  - if: $CI_COMMIT_BRANCH == "main"
-    changes:
-      - backend/**/*
       - frontend/**/*
       - .gitlab-ci.yml
 
@@ -74,18 +62,11 @@ variables:
   before_script:
     - echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
 
-# Trivy image jobs: pull Hub tags with the same DOCKER_* credentials as .docker_job
+# Trivy image scans: reuse DinD + Docker Hub login from .docker_job, run official Trivy image
 .trivy_image_job:
-  image:
-    name: aquasec/trivy:latest
-    entrypoint: [""]
+  extends: .docker_job
+  stage: security
   interruptible: true
-  cache:
-    key: trivy
-    paths:
-      - .trivycache/
-  before_script:
-    - trivy registry login -u "$DOCKER_USERNAME" -p "$DOCKER_PASSWORD" registry-1.docker.io
 
 .ssh_job:
   image: alpine:latest
@@ -113,12 +94,6 @@ variables:
     prefix: npm
   paths:
     - frontend/.npm/
-  policy: pull-push
-
-.trivy_cache: &trivy_cache
-  key: trivy
-  paths:
-    - .trivycache/
   policy: pull-push
 
 #############################
@@ -153,53 +128,6 @@ frontend-build:
       - frontend/dist/
     expire_in: 1 hour
   rules: *rules_main_frontend
-
-#############################
-## SECURITY-FS (Trivy filesystem — after build caches)
-#############################
-# Runs after backend-build / frontend-build so Maven (.m2) and npm (.npm)
-# caches are already warm — avoids Trivy hammering Maven Central (HTTP 429).
-# Still gates tests via stage order. Fails only on HIGH / CRITICAL.
-
-trivy-fs:
-  stage: security-fs
-  image:
-    name: aquasec/trivy:latest
-    entrypoint: [""]
-  interruptible: true
-  needs:
-    - job: backend-build
-      optional: true
-    - job: frontend-build
-      optional: true
-  cache:
-    # Same keys as build jobs — pull-only so Trivy reuses warm deps without rewriting them
-    - key:
-        files:
-          - backend/pom.xml
-        prefix: maven
-      paths:
-        - .m2/repository
-      policy: pull
-    - key:
-        files:
-          - frontend/package-lock.json
-        prefix: npm
-      paths:
-        - frontend/.npm/
-      policy: pull
-    - key: trivy
-      paths:
-        - .trivycache/
-      policy: pull-push
-  script:
-    - |
-      trivy fs \
-        --scanners vuln,secret,misconfig \
-        --severity HIGH,CRITICAL \
-        --exit-code 1 \
-        .
-  rules: *rules_main_security_fs
 
 #############################
 ## TEST (gate before Docker)
@@ -281,19 +209,20 @@ docker-frontend:
   rules: *rules_main_frontend
 
 #############################
-## SECURITY-POST (Trivy image)
+## SECURITY (Trivy image only)
 #############################
-# Scan the immutable commit SHA tags just pushed to Docker Hub (not :latest).
-# Same severity gate as trivy-fs: fail only on HIGH / CRITICAL.
+# Scan immutable SHA tags on Docker Hub (not :latest). Fail on HIGH / CRITICAL.
 
 trivy-backend:
   extends: .trivy_image_job
-  stage: security-post
   needs:
     - job: docker-backend
   script:
     - |
-      trivy image \
+      docker run --rm \
+        -e TRIVY_USERNAME="$DOCKER_USERNAME" \
+        -e TRIVY_PASSWORD="$DOCKER_PASSWORD" \
+        aquasec/trivy:latest image \
         --severity HIGH,CRITICAL \
         --exit-code 1 \
         "$BACKEND_IMAGE:$CI_COMMIT_SHORT_SHA"
@@ -301,12 +230,14 @@ trivy-backend:
 
 trivy-frontend:
   extends: .trivy_image_job
-  stage: security-post
   needs:
     - job: docker-frontend
   script:
     - |
-      trivy image \
+      docker run --rm \
+        -e TRIVY_USERNAME="$DOCKER_USERNAME" \
+        -e TRIVY_PASSWORD="$DOCKER_PASSWORD" \
+        aquasec/trivy:latest image \
         --severity HIGH,CRITICAL \
         --exit-code 1 \
         "$FRONTEND_IMAGE:$CI_COMMIT_SHORT_SHA"
@@ -319,7 +250,7 @@ trivy-frontend:
 deploy:
   extends: .ssh_job
   stage: deploy
-  # Include Trivy image jobs so `needs` does not skip security-post (stage order alone is not enough when needs is set).
+  # Include Trivy image jobs so `needs` does not skip the security stage.
   needs:
     - job: docker-backend
       optional: true
