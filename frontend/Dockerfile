@@ -17,10 +17,17 @@ RUN npm run build
 # Pin stable nginx on Alpine 3.23 to clear base-image CVEs without touching the SPA.
 FROM nginx:1.28.3-alpine3.23 AS runtime
 
-# Official image ships nginx 1.28.3-r1; Alpine 3.23 has patched 1.28.3-r6+
-# (CVE-2026-42055, CVE-2026-42533, CVE-2026-49975, CVE-2026-60005, CVE-2026-9256).
+# Official image ships nginx 1.28.3-r1 + optional modules pinned to that revision.
+# Alpine 3.23 has patched nginx >= 1.28.3-r6 (CVE-2026-42055 / 42533 / 49975 / 60005 / 9256).
+# Drop unused modules (SPA static + reverse-proxy only) so apk can upgrade nginx cleanly.
 RUN apk update \
     && apk upgrade --no-cache \
+    && apk del \
+         nginx-module-acme \
+         nginx-module-geoip \
+         nginx-module-image-filter \
+         nginx-module-njs \
+         nginx-module-xslt \
     && apk add --no-cache --upgrade "nginx>=1.28.3-r6"
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
