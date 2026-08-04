@@ -2,20 +2,21 @@
 # 3MB Events — GitLab CI/CD
 # =============================================================================
 # Flow:
-#   security-pre (Trivy FS) → build → test → docker (Hub)
-#     → security-post (Trivy Image) → deploy (Azure VM) → verify
+#   build → security-fs (Trivy FS, après caches Maven/npm)
+#     → test → docker (Hub) → security-post (Trivy Image)
+#     → deploy (Azure VM) → verify
 #
 # - Maven / npm caches
 # - Backend & frontend Docker builds in parallel
 # - Path-filtered jobs (no unnecessary Hub push / SSH)
 # - Unit/integration tests gate Docker builds
-# - Trivy gates: filesystem before build ; images before deploy
+# - Trivy FS after build (réutilise .m2 / .npm) ; Trivy Image before deploy
 # - Post-deploy health checks
 # =============================================================================
 
 stages:
-  - security-pre
   - build
+  - security-fs
   - test
   - docker
   - security-post
@@ -121,28 +122,6 @@ variables:
   policy: pull-push
 
 #############################
-## SECURITY-PRE (Trivy filesystem)
-#############################
-# Scans the repo for vulns / secrets / misconfigs before any build.
-# Fails the pipeline only on HIGH or CRITICAL findings.
-
-trivy-fs:
-  stage: security-pre
-  image:
-    name: aquasec/trivy:latest
-    entrypoint: [""]
-  interruptible: true
-  cache: *trivy_cache
-  script:
-    - |
-      trivy fs \
-        --scanners vuln,secret,misconfig \
-        --severity HIGH,CRITICAL \
-        --exit-code 1 \
-        .
-  rules: *rules_main_security_fs
-
-#############################
 ## BUILD
 #############################
 
@@ -174,6 +153,53 @@ frontend-build:
       - frontend/dist/
     expire_in: 1 hour
   rules: *rules_main_frontend
+
+#############################
+## SECURITY-FS (Trivy filesystem — after build caches)
+#############################
+# Runs after backend-build / frontend-build so Maven (.m2) and npm (.npm)
+# caches are already warm — avoids Trivy hammering Maven Central (HTTP 429).
+# Still gates tests via stage order. Fails only on HIGH / CRITICAL.
+
+trivy-fs:
+  stage: security-fs
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  interruptible: true
+  needs:
+    - job: backend-build
+      optional: true
+    - job: frontend-build
+      optional: true
+  cache:
+    # Same keys as build jobs — pull-only so Trivy reuses warm deps without rewriting them
+    - key:
+        files:
+          - backend/pom.xml
+        prefix: maven
+      paths:
+        - .m2/repository
+      policy: pull
+    - key:
+        files:
+          - frontend/package-lock.json
+        prefix: npm
+      paths:
+        - frontend/.npm/
+      policy: pull
+    - key: trivy
+      paths:
+        - .trivycache/
+      policy: pull-push
+  script:
+    - |
+      trivy fs \
+        --scanners vuln,secret,misconfig \
+        --severity HIGH,CRITICAL \
+        --exit-code 1 \
+        .
+  rules: *rules_main_security_fs
 
 #############################
 ## TEST (gate before Docker)
