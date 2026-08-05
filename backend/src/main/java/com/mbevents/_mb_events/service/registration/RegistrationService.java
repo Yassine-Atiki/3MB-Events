@@ -170,9 +170,13 @@ public class RegistrationService {
     public RegistrationResponse cancel(String id) {
         Registration registration = loadRegistration(id);
         requireOrganizerAccess(registration.getEvent());
+        RegistrationStatus previous = registration.getStatus();
         registration.setStatus(RegistrationStatus.CANCELLED);
         registration = registrationRepository.save(registration);
         ticketService.cancelTicketsForRegistration(registration);
+        if (holdsReservedCapacity(previous)) {
+            releaseSoldCapacity(registration);
+        }
         adminService.log(ownershipGuard.currentUserEntity(), "REGISTRATION_CANCELLED", "Registration",
                 registration.getId().toString(),
                 Map.of(
@@ -210,6 +214,9 @@ public class RegistrationService {
         if (request.getStatus() == RegistrationStatus.CANCELLED
                 && previous != RegistrationStatus.CANCELLED) {
             ticketService.cancelTicketsForRegistration(registration);
+            if (holdsReservedCapacity(previous)) {
+                releaseSoldCapacity(registration);
+            }
         }
         adminService.log(ownershipGuard.currentUserEntity(), "REGISTRATION_STATUS_CHANGED", "Registration",
                 registration.getId().toString(),
@@ -295,10 +302,12 @@ public class RegistrationService {
         int quantity = registration.getQuantity();
         TicketType ticketType = registration.getTicketType();
 
+        RegistrationStatus statusBeforeDelete = registration.getStatus();
         paymentIntentRepository.deleteByRegistrationId(registration.getId());
         ticketRepository.deleteByRegistrationId(registration.getId());
 
-        if (ticketType != null) {
+        // Only release if the row still held a seat (cancel already released CANCELLED ones).
+        if (ticketType != null && holdsReservedCapacity(statusBeforeDelete)) {
             ticketType.setQuantitySold(Math.max(0, ticketType.getQuantitySold() - quantity));
             ticketTypeRepository.save(ticketType);
         }
@@ -437,6 +446,26 @@ public class RegistrationService {
                     "Ce participant est déjà inscrit à cet événement avec cet email.",
                     "ALREADY_REGISTERED");
         }
+    }
+
+    /** Statuses that already incremented ticket_type.quantity_sold (reserved or sold seats). */
+    private static boolean holdsReservedCapacity(RegistrationStatus status) {
+        return status == RegistrationStatus.CONFIRMED
+                || status == RegistrationStatus.ATTENDED
+                || status == RegistrationStatus.PENDING;
+    }
+
+    private void releaseSoldCapacity(Registration registration) {
+        TicketType ticketType = registration.getTicketType();
+        if (ticketType == null) {
+            return;
+        }
+        int quantity = registration.getQuantity() == null ? 0 : registration.getQuantity();
+        if (quantity <= 0) {
+            return;
+        }
+        ticketType.setQuantitySold(Math.max(0, ticketType.getQuantitySold() - quantity));
+        ticketTypeRepository.save(ticketType);
     }
 
     private void requireOrganizerAccess(Event event) {

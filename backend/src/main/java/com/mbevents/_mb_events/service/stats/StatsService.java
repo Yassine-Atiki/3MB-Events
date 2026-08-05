@@ -114,14 +114,14 @@ public class StatsService {
 
         BigDecimal revenue = paid.stream()
                 .map(Registration::getTotalPrice)
+                .filter(price -> price != null)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         boolean after = event.getEndAt() != null && Instant.now().isAfter(event.getEndAt());
         String phase = after ? "AFTER" : "BEFORE";
 
         List<Registration> eligibleForAttendance = all.stream()
-                .filter(r -> NOSHOW_BASE_STATUSES.contains(r.getStatus())
-                        || r.getStatus() == RegistrationStatus.WAITLIST)
+                .filter(r -> NOSHOW_BASE_STATUSES.contains(r.getStatus()))
                 .toList();
         List<Registration> attended = eligibleForAttendance.stream()
                 .filter(r -> isAttended(r, scannedRegistrationIds))
@@ -131,12 +131,8 @@ public class StatsService {
         double attendanceRate = denom == 0 ? 0 : roundRate(attendedCount * 100.0 / denom);
         long noShowCount = eligibleForAttendance.stream()
                 .filter(r -> !isAttended(r, scannedRegistrationIds))
-                .filter(r -> r.getStatus() != RegistrationStatus.WAITLIST)
                 .count();
-        long noShowDenom = eligibleForAttendance.stream()
-                .filter(r -> r.getStatus() != RegistrationStatus.WAITLIST)
-                .count();
-        double noShowRate = noShowDenom == 0 ? 0 : roundRate(noShowCount * 100.0 / noShowDenom);
+        double noShowRate = denom == 0 ? 0 : roundRate(noShowCount * 100.0 / denom);
 
         List<EventAuditResponse.BreakdownItem> attendeesByType = after
                 ? buildBreakdown(attended)

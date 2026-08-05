@@ -4,7 +4,6 @@ import com.mbevents._mb_events.dto.request.payment.CreatePaymentIntentRequest;
 import com.mbevents._mb_events.dto.response.payment.PaymentIntentResponse;
 import com.mbevents._mb_events.entity.PaymentIntent;
 import com.mbevents._mb_events.entity.Registration;
-import com.mbevents._mb_events.entity.TicketType;
 import com.mbevents._mb_events.enums.PaymentIntentStatus;
 import com.mbevents._mb_events.enums.RegistrationStatus;
 import com.mbevents._mb_events.exception.ForbiddenException;
@@ -12,7 +11,6 @@ import com.mbevents._mb_events.exception.ResourceNotFoundException;
 import com.mbevents._mb_events.mapper.PaymentIntentMapper;
 import com.mbevents._mb_events.repository.PaymentIntentRepository;
 import com.mbevents._mb_events.repository.RegistrationRepository;
-import com.mbevents._mb_events.repository.TicketTypeRepository;
 import com.mbevents._mb_events.security.OwnershipGuard;
 import com.mbevents._mb_events.service.ticket.TicketService;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +25,6 @@ public class PaymentService {
 
     private final PaymentIntentRepository paymentIntentRepository;
     private final RegistrationRepository registrationRepository;
-    private final TicketTypeRepository ticketTypeRepository;
     private final TicketService ticketService;
     private final PaymentIntentMapper paymentIntentMapper;
     private final OwnershipGuard ownershipGuard;
@@ -71,9 +68,8 @@ public class PaymentService {
 
         ticketService.issueTicketsForRegistration(registration);
 
-        TicketType ticketType = registration.getTicketType();
-        ticketType.setQuantitySold(ticketType.getQuantitySold() + registration.getQuantity());
-        ticketTypeRepository.save(ticketType);
+        // Capacity was already reserved when the PENDING public registration was created.
+        // Do not increment quantitySold again here.
 
         return paymentIntentMapper.toResponse(intent);
     }
