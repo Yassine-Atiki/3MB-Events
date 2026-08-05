@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CalendarDays, Check, LucideAngularModule, Mail, MapPin, Pencil, Plus, Search, Trash2, UserCheck, Users } from 'lucide-angular';
-import { finalize } from 'rxjs';
+import { catchError, finalize, forkJoin, of } from 'rxjs';
 
 import { EventService } from '../../core/api/event.service';
 import { HostService } from '../../core/api/host.service';
@@ -145,6 +145,23 @@ function extractErrorMessage(error: HttpErrorResponse, fallback: string): string
       .host-event-status--complet {
         background: color-mix(in srgb, #6366f1 14%, white);
         color: #4338ca;
+      }
+
+      .host-event-status--other {
+        background: color-mix(in srgb, #f59e0b 16%, white);
+        color: #b45309;
+      }
+
+      .host-event-card--locked {
+        border-style: dashed;
+      }
+
+      .host-event-card__hint {
+        display: block;
+        margin-top: 0.35rem;
+        font-size: 0.68rem;
+        font-weight: 600;
+        color: #b45309;
       }
 
       .host-event-card__check {
@@ -459,11 +476,12 @@ function extractErrorMessage(error: HttpErrorResponse, fallback: string): string
           (ngModelChange)="assignmentEventSearch.set($event)"
         />
         <div class="host-event-picker">
-          @for (event of filteredAssignableEvents(assignmentEventSearch()); track event.id) {
+          @for (event of filteredAssignmentPickerEvents(); track event.id) {
             <button
               type="button"
               class="host-event-card"
               [class.host-event-card--selected]="selectedAssignmentEventIds().includes(event.id)"
+              [class.host-event-card--locked]="!isAssignableStatus(event.status)"
               (click)="toggleAssignmentEvent(event.id)"
             >
               <span class="host-event-card__icon">
@@ -481,10 +499,14 @@ function extractErrorMessage(error: HttpErrorResponse, fallback: string): string
                     class="host-event-status"
                     [class.host-event-status--publie]="event.status === 'PUBLIE'"
                     [class.host-event-status--complet]="event.status === 'COMPLET'"
+                    [class.host-event-status--other]="!isAssignableStatus(event.status)"
                   >
                     {{ eventStatusLabel(event.status) }}
                   </span>
                 </span>
+                @if (!isAssignableStatus(event.status)) {
+                  <span class="host-event-card__hint">Déjà assigné — décochez pour retirer</span>
+                }
               </span>
               <span class="host-event-card__check">
                 <lucide-angular [img]="icons.Check" [size]="12"></lucide-angular>
@@ -542,6 +564,33 @@ export class OrganizerHostsPage implements OnInit {
     this.events().filter((e) => e.status === 'PUBLIE' || e.status === 'COMPLET')
   );
 
+  /** Assignable events + currently selected assigned events (even if status changed). */
+  protected readonly assignmentPickerEvents = computed(() => {
+    const assignable = this.assignableEvents();
+    const assignableIds = new Set(assignable.map((e) => e.id));
+    const extras = this.selectedAssignmentEventIds()
+      .filter((id) => !assignableIds.has(id))
+      .map((id) => this.events().find((e) => e.id === id))
+      .filter((event): event is Event => event != null);
+    return [...extras, ...assignable];
+  });
+
+  protected filteredAssignmentPickerEvents(): Event[] {
+    const q = this.assignmentEventSearch().trim().toLowerCase();
+    const events = this.assignmentPickerEvents();
+    if (!q) return events;
+    return events.filter(
+      (event) =>
+        event.title.toLowerCase().includes(q) ||
+        event.city.toLowerCase().includes(q) ||
+        this.eventStatusLabel(event.status).toLowerCase().includes(q)
+    );
+  }
+
+  protected isAssignableStatus(status: Event['status']): boolean {
+    return status === 'PUBLIE' || status === 'COMPLET';
+  }
+
   protected readonly filteredHosts = computed(() => {
     const q = this.searchQuery().trim().toLowerCase();
     if (!q) return this.hosts();
@@ -589,6 +638,14 @@ export class OrganizerHostsPage implements OnInit {
         return 'Publié';
       case 'COMPLET':
         return 'Complet';
+      case 'BROUILLON':
+        return 'Brouillon';
+      case 'EN_REVISION':
+        return 'En révision';
+      case 'ANNULE':
+        return 'Annulé';
+      case 'ARCHIVE':
+        return 'Archivé';
       default:
         return status;
     }
@@ -625,6 +682,27 @@ export class OrganizerHostsPage implements OnInit {
     this.selectedAssignmentEventIds.set([...host.assignedEventIds]);
     this.assignmentEventSearch.set('');
     this.assignmentsModalOpen.set(true);
+    this.ensureAssignedEventsLoaded(host.assignedEventIds);
+  }
+
+  /** Load assigned events missing from the organizer page so they appear for unassign. */
+  private ensureAssignedEventsLoaded(assignedIds: string[]): void {
+    const known = new Set(this.events().map((e) => e.id));
+    const missing = assignedIds.filter((id) => !known.has(id));
+    if (missing.length === 0) return;
+
+    forkJoin(
+      missing.map((id) =>
+        this.eventService.getById(id).pipe(catchError(() => of(null)))
+      )
+    ).subscribe((fetched) => {
+      const extras = fetched.filter((event): event is Event => event != null);
+      if (extras.length === 0) return;
+      this.events.update((list) => {
+        const ids = new Set(list.map((e) => e.id));
+        return [...list, ...extras.filter((e) => !ids.has(e.id))];
+      });
+    });
   }
 
   protected closeAssignmentsModal(): void {

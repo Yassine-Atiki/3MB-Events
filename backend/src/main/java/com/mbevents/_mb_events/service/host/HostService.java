@@ -148,7 +148,7 @@ public class HostService {
         Set<UUID> eventIds = parseEventIds(request.getEventIds() == null ? List.of() : request.getEventIds());
         List<Event> desiredEvents = eventIds.isEmpty()
                 ? List.of()
-                : resolveAssignableEvents(eventIds, organization.getId());
+                : resolveEventsForAssignmentUpdate(eventIds, organization.getId(), host.getId());
 
         revokeAllActiveAssignments(host);
         if (!desiredEvents.isEmpty()) {
@@ -407,20 +407,50 @@ public class HostService {
         }
         List<Event> events = new ArrayList<>();
         for (UUID eventId : eventIds) {
-            Event event = findEventOrThrow(eventId);
-            if (event.getOrganizer() == null
-                    || event.getOrganizer().getOrganizationEntity() == null
-                    || !event.getOrganizer().getOrganizationEntity().getId().equals(organizationId)) {
-                throw new ForbiddenException("Event does not belong to your organization", "FORBIDDEN");
-            }
+            Event event = findEventInOrganization(eventId, organizationId);
             if (!ASSIGNABLE_STATUSES.contains(event.getStatus())) {
                 throw new ValidationException(
-                        "Only published or complete events can be assigned to hosts",
+                        "Seuls les événements publiés ou complets peuvent être assignés aux hôtes",
                         "EVENT_NOT_ASSIGNABLE");
             }
             events.add(event);
         }
         return events;
+    }
+
+    /**
+     * For assignment updates: new events must be PUBLIE/COMPLET.
+     * Events already assigned to this host may stay in the payload even if their
+     * status changed later (ARCHIVE, ANNULE, …) so organizers can still unassign
+     * or save without a spurious validation error.
+     */
+    private List<Event> resolveEventsForAssignmentUpdate(
+            Set<UUID> eventIds,
+            UUID organizationId,
+            UUID hostId
+    ) {
+        List<Event> events = new ArrayList<>();
+        for (UUID eventId : eventIds) {
+            Event event = findEventInOrganization(eventId, organizationId);
+            boolean alreadyAssigned = hasActiveAssignment(hostId, eventId);
+            if (!alreadyAssigned && !ASSIGNABLE_STATUSES.contains(event.getStatus())) {
+                throw new ValidationException(
+                        "Seuls les événements publiés ou complets peuvent être assignés aux hôtes",
+                        "EVENT_NOT_ASSIGNABLE");
+            }
+            events.add(event);
+        }
+        return events;
+    }
+
+    private Event findEventInOrganization(UUID eventId, UUID organizationId) {
+        Event event = findEventOrThrow(eventId);
+        if (event.getOrganizer() == null
+                || event.getOrganizer().getOrganizationEntity() == null
+                || !event.getOrganizer().getOrganizationEntity().getId().equals(organizationId)) {
+            throw new ForbiddenException("Event does not belong to your organization", "FORBIDDEN");
+        }
+        return event;
     }
 
     private void assignEvents(User host, User organizer, List<Event> events) {
