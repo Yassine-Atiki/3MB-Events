@@ -205,6 +205,7 @@ import { ToastService } from '../../shared/ui/toast/toast.service';
                       @if (canChangeTicketType(row)) {
                         <app-ui-select
                           class="organizer-inline-ticket-select"
+                          overlay="fixed"
                           [options]="ticketTypeOptions()"
                           [clearable]="false"
                           [ngModel]="row.ticketTypeId"

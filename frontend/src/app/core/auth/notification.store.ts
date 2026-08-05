@@ -1,16 +1,27 @@
 import { computed } from '@angular/core';
 import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
 
+export type NotificationKind = 'VIP' | 'VVIP' | 'INFO';
+
 export interface Notification {
   id: string;
   title: string;
   message: string;
   read: boolean;
   createdAt: string;
+  kind?: NotificationKind;
+  participantName?: string;
+  eventTitle?: string;
+  ticketTypeName?: string;
 }
 
 export type AddNotificationInput = Pick<Notification, 'title' | 'message'> &
-  Partial<Pick<Notification, 'id' | 'read' | 'createdAt'>>;
+  Partial<
+    Pick<
+      Notification,
+      'id' | 'read' | 'createdAt' | 'kind' | 'participantName' | 'eventTitle' | 'ticketTypeName'
+    >
+  >;
 
 interface NotificationState {
   notifications: Notification[];
@@ -33,9 +44,13 @@ export const NotificationStore = signalStore(
         title: input.title,
         message: input.message,
         read: input.read ?? false,
-        createdAt: input.createdAt ?? new Date().toISOString()
+        createdAt: input.createdAt ?? new Date().toISOString(),
+        kind: input.kind,
+        participantName: input.participantName,
+        eventTitle: input.eventTitle,
+        ticketTypeName: input.ticketTypeName
       };
-      patchState(store, { notifications: [notification, ...store.notifications()] });
+      patchState(store, { notifications: [notification, ...store.notifications()].slice(0, 40) });
     },
     markRead(id: string): void {
       patchState(store, {

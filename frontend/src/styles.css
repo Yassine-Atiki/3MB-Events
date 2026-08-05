@@ -819,6 +819,402 @@ app-splash-cursor.auth-right-panel .splash-cursor-content {
   }
 }
 
+/* ----- Shell notifications (VIP door alerts) ----- */
+
+.shell-notif-flyout {
+  width: min(92vw, 22.5rem);
+  padding: 0;
+}
+
+.shell-notif-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.1rem 0.85rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-hairline) 80%, transparent);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--color-brand-teal) 6%, white), transparent);
+}
+
+.shell-notif-kicker {
+  margin: 0;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-brand-teal-dark);
+}
+
+.shell-notif-title {
+  margin: 0.15rem 0 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  letter-spacing: -0.02em;
+}
+
+.shell-notif-mark {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+  border-radius: 0.55rem;
+  border: 0;
+  background: color-mix(in srgb, var(--color-brand-teal) 12%, white);
+  padding: 0.35rem 0.55rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--color-brand-teal-dark);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.shell-notif-mark:hover {
+  background: color-mix(in srgb, var(--color-brand-teal) 20%, white);
+}
+
+.shell-notif-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 1.75rem 1.25rem 1.9rem;
+}
+
+.shell-notif-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  margin-bottom: 0.75rem;
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--color-brand-teal) 8%, white);
+  color: color-mix(in srgb, var(--color-brand-teal-dark) 55%, transparent);
+}
+
+.shell-notif-empty-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.shell-notif-empty-text {
+  margin: 0.35rem 0 0;
+  max-width: 16rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+
+.shell-notif-list {
+  max-height: min(58vh, 22rem);
+  overflow-y: auto;
+  padding: 0.55rem;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.shell-notif-item {
+  display: flex;
+  width: 100%;
+  gap: 0.7rem;
+  align-items: flex-start;
+  text-align: left;
+  border-radius: 0.85rem;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 0.7rem 0.75rem;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.shell-notif-item:hover {
+  background: color-mix(in srgb, var(--color-surface-muted) 70%, white);
+  border-color: var(--color-hairline);
+}
+
+.shell-notif-item--unread {
+  background: color-mix(in srgb, var(--color-brand-teal) 7%, white);
+  border-color: color-mix(in srgb, var(--color-brand-teal) 16%, transparent);
+}
+
+.shell-notif-item--vip.shell-notif-item--unread {
+  background:
+    linear-gradient(135deg, color-mix(in srgb, #c9a227 10%, white), color-mix(in srgb, var(--color-brand-teal) 6%, white));
+  border-color: color-mix(in srgb, #c9a227 22%, transparent);
+}
+
+.shell-notif-kind {
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  flex-shrink: 0;
+  border-radius: 0.7rem;
+  background: color-mix(in srgb, #c9a227 16%, white);
+  color: #8a6a12;
+}
+
+.shell-notif-kind--vvip {
+  background: color-mix(in srgb, #1e4a3a 14%, white);
+  color: #1e4a3a;
+}
+
+.shell-notif-content {
+  min-width: 0;
+  flex: 1;
+}
+
+.shell-notif-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.shell-notif-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.4rem;
+  padding: 0.12rem 0.4rem;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  background: color-mix(in srgb, #c9a227 18%, white);
+  color: #7a5c0e;
+}
+
+.shell-notif-badge--vvip {
+  background: color-mix(in srgb, #1e4a3a 14%, white);
+  color: #1e4a3a;
+}
+
+.shell-notif-time {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.shell-notif-name {
+  margin: 0.28rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.shell-notif-meta,
+.shell-notif-plain-title {
+  margin: 0.2rem 0 0;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+}
+
+.shell-notif-plain-title {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+/* ----- Toasts (incl. VIP door alert) ----- */
+
+.ui-toast-stack {
+  pointer-events: none;
+  position: fixed;
+  inset: 1rem 1rem auto;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55rem;
+}
+
+@media (min-width: 640px) {
+  .ui-toast-stack {
+    inset: 1rem 1rem auto auto;
+    left: auto;
+    right: 1rem;
+    width: min(24rem, calc(100vw - 2rem));
+    align-items: stretch;
+  }
+}
+
+.ui-toast {
+  pointer-events: auto;
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  border: 1px solid var(--color-hairline);
+  background: color-mix(in srgb, white 94%, transparent);
+  padding: 0.85rem 0.9rem;
+  box-shadow:
+    0 16px 40px color-mix(in srgb, var(--color-charcoal) 12%, transparent),
+    0 0 0 1px color-mix(in srgb, white 65%, transparent) inset;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  animation: ui-toast-in 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ui-toast--success {
+  border-color: color-mix(in srgb, var(--color-brand-teal) 28%, transparent);
+  background: color-mix(in srgb, var(--color-brand-teal) 10%, white);
+  color: var(--color-brand-teal-dark);
+}
+
+.ui-toast--error {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.ui-toast--info {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.ui-toast--vip {
+  border-color: color-mix(in srgb, #c9a227 28%, transparent);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, #f8f1d8 55%, white), white 55%);
+  color: var(--color-text-primary);
+  padding-left: 0.95rem;
+}
+
+.ui-toast-vip-accent {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: linear-gradient(180deg, #e0c15a, #c9a227 45%, #1e4a3a);
+}
+
+.ui-toast-vip-icon {
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  flex-shrink: 0;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, #c9a227 16%, white);
+  color: #8a6a12;
+}
+
+.ui-toast-vip-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.ui-toast-vip-top {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.ui-toast-vip-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.35rem;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  background: color-mix(in srgb, #c9a227 20%, white);
+  color: #7a5c0e;
+}
+
+.ui-toast-vip-badge--vvip {
+  background: color-mix(in srgb, #1e4a3a 14%, white);
+  color: #1e4a3a;
+}
+
+.ui-toast-vip-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.ui-toast-vip-name {
+  margin: 0.3rem 0 0;
+  font-size: 0.98rem;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  color: var(--color-text-primary);
+}
+
+.ui-toast-vip-meta {
+  margin: 0.25rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+}
+
+.ui-toast-vip-dot {
+  margin: 0 0.2rem;
+  opacity: 0.55;
+}
+
+.ui-toast-message {
+  margin: 0;
+  flex: 1;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.ui-toast-dismiss {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 0;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-charcoal) 6%, transparent);
+  color: inherit;
+  opacity: 0.65;
+  cursor: pointer;
+  transition:
+    opacity 0.15s ease,
+    background 0.15s ease;
+}
+
+.ui-toast-dismiss:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--color-charcoal) 12%, transparent);
+}
+
+@keyframes ui-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-toast {
+    animation: none;
+  }
+}
+
 .shell-mobile-menu {
   display: grid;
   place-items: center;
@@ -6402,7 +6798,8 @@ button.confirm-dialog-btn-danger:hover {
     0 1px 0 color-mix(in srgb, #ffffff 80%, transparent) inset,
     0 18px 48px color-mix(in srgb, #0f2e24 8%, transparent);
   padding: 1.6rem 1.35rem 1.75rem;
-  overflow: hidden;
+  /* visible so the ticket-type dropdown (absolute) is not clipped */
+  overflow: visible;
 }
 
 .public-reg-panel--with-cover {
@@ -6414,6 +6811,7 @@ button.confirm-dialog-btn-danger:hover {
   margin: 0 -1.35rem 0;
   height: clamp(10.5rem, 38vw, 13.5rem);
   overflow: hidden;
+  border-radius: 1.35rem 1.35rem 0 0;
   background: linear-gradient(135deg, #1e4a3a, #53b29a);
 }
 
@@ -6750,11 +7148,9 @@ button.confirm-dialog-btn-danger:hover {
 @keyframes public-reg-rise {
   from {
     opacity: 0;
-    transform: translateY(14px);
   }
   to {
     opacity: 1;
-    transform: none;
   }
 }
 

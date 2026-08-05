@@ -8,6 +8,7 @@ import {
   CalendarDays,
   ChartColumn,
   ChevronDown,
+  Crown,
   FolderTree,
   LayoutDashboard,
   LogOut,
@@ -82,7 +83,7 @@ export class AppShellComponent {
       : ICON_RAIL_COLLAPSED_W
   );
 
-  protected readonly icons = { Bell, LogOut, Settings, Menu, ChevronDown };
+  protected readonly icons = { Bell, Crown, LogOut, Settings, Menu, ChevronDown };
 
   protected readonly user = this.authStore.user;
 
@@ -187,6 +188,16 @@ export class AppShellComponent {
   protected toggleNotifications(): void {
     this.notifOpen.update((open) => !open);
     this.userMenuOpen.set(false);
+  }
+
+  protected formatNotifTime(iso: string): string {
+    const then = Date.parse(iso);
+    if (!Number.isFinite(then)) return '';
+    const deltaSec = Math.max(0, Math.round((Date.now() - then) / 1000));
+    if (deltaSec < 45) return 'à l’instant';
+    if (deltaSec < 3600) return `il y a ${Math.max(1, Math.round(deltaSec / 60))} min`;
+    if (deltaSec < 86400) return `il y a ${Math.max(1, Math.round(deltaSec / 3600))} h`;
+    return new Date(then).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
   }
 
   protected toggleUserMenu(): void {

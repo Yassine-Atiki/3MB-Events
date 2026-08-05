@@ -57,6 +57,11 @@ export class SelectComponent implements ControlValueAccessor {
   readonly hint = input<string | undefined>(undefined);
   /** When false, the placeholder cannot be chosen from the list (display only). */
   readonly clearable = input(true);
+  /**
+   * local = absolute under the trigger (forms, safe with animated/transformed ancestors).
+   * fixed = viewport coordinates (tables / overflow:auto wrappers that would clip a local menu).
+   */
+  readonly overlay = input<'local' | 'fixed'>('local');
 
   private readonly host = inject(ElementRef<HTMLElement>);
   private readonly destroyRef = inject(DestroyRef);
@@ -156,7 +161,8 @@ export class SelectComponent implements ControlValueAccessor {
     }
     this.open.set(true);
     this.syncHighlightedIndex();
-    this.updatePanelPosition();
+    // After the panel enters the DOM, measure against the current layout.
+    queueMicrotask(() => this.updatePanelPosition());
   }
 
   protected onTriggerKeydown(event: KeyboardEvent): void {
@@ -166,7 +172,7 @@ export class SelectComponent implements ControlValueAccessor {
         if (!this.open()) {
           this.open.set(true);
           this.syncHighlightedIndex();
-          this.updatePanelPosition();
+          queueMicrotask(() => this.updatePanelPosition());
         } else {
           this.moveHighlight(1);
         }
@@ -176,7 +182,7 @@ export class SelectComponent implements ControlValueAccessor {
         if (!this.open()) {
           this.open.set(true);
           this.syncHighlightedIndex();
-          this.updatePanelPosition();
+          queueMicrotask(() => this.updatePanelPosition());
         } else {
           this.moveHighlight(-1);
         }
@@ -265,8 +271,24 @@ export class SelectComponent implements ControlValueAccessor {
     const spaceBelow = window.innerHeight - rect.bottom;
     const spaceAbove = rect.top;
     const openUp = spaceBelow < minPanelHeight + gap && spaceAbove > spaceBelow;
-    const width = Math.max(rect.width, 160);
 
+    if (this.overlay() === 'local') {
+      // Anchored to the trigger wrapper — immune to ancestor transform/filter
+      // creating a containing block that breaks viewport-fixed coordinates.
+      this.panelStyle.set({
+        position: 'absolute',
+        left: '0',
+        right: '0',
+        width: '100%',
+        top: openUp ? 'auto' : `${trigger.offsetHeight + gap}px`,
+        bottom: openUp ? `${trigger.offsetHeight + gap}px` : 'auto',
+        'max-height': `${Math.max(minPanelHeight, Math.min(panelMaxHeight, (openUp ? spaceAbove : spaceBelow) - gap - 8))}px`,
+        'z-index': '50'
+      });
+      return;
+    }
+
+    const width = Math.max(rect.width, 160);
     // Fixed to the viewport so the menu escapes overflow:auto table wrappers.
     if (openUp) {
       this.panelStyle.set({

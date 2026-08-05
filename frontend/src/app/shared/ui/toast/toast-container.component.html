@@ -1,20 +1,49 @@
-<div
-  class="pointer-events-none fixed inset-x-0 top-4 z-[100] flex flex-col items-center gap-2 px-4 sm:left-auto sm:right-4 sm:items-end"
->
+<div class="ui-toast-stack" aria-live="polite" aria-relevant="additions">
   @for (toast of toasts(); track toast.id) {
-    <div
-      class="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border px-4 py-3 shadow-lg backdrop-blur-sm"
-      [class]="toastClasses(toast.type)"
-    >
-      <p class="flex-1 text-sm font-medium">{{ toast.message }}</p>
-      <button
-        type="button"
-        class="shrink-0 rounded-full px-1.5 py-0.5 text-xs font-semibold opacity-60 transition-opacity hover:opacity-100"
-        (click)="dismiss(toast.id)"
-        aria-label="Fermer la notification"
-      >
-        Fermer
-      </button>
+    <div [class]="toastClasses(toast.type)" role="status">
+      @if (toast.type === 'vip') {
+        <div class="ui-toast-vip-accent" aria-hidden="true"></div>
+        <div class="ui-toast-vip-icon" aria-hidden="true">
+          <lucide-angular [img]="icons.Crown" [size]="18"></lucide-angular>
+        </div>
+        <div class="ui-toast-vip-body">
+          <div class="ui-toast-vip-top">
+            <span
+              class="ui-toast-vip-badge"
+              [class.ui-toast-vip-badge--vvip]="toast.kind === 'VVIP'"
+            >
+              {{ toast.kind === 'VVIP' ? 'VVIP' : 'VIP' }}
+            </span>
+            <span class="ui-toast-vip-eyebrow">{{ toast.title }}</span>
+          </div>
+          <p class="ui-toast-vip-name">{{ toast.participantName }}</p>
+          <p class="ui-toast-vip-meta">
+            <span>{{ toast.ticketTypeName }}</span>
+            @if (toast.eventTitle) {
+              <span class="ui-toast-vip-dot" aria-hidden="true">·</span>
+              <span>{{ toast.eventTitle }}</span>
+            }
+          </p>
+        </div>
+        <button
+          type="button"
+          class="ui-toast-dismiss"
+          (click)="dismiss(toast.id)"
+          aria-label="Fermer la notification"
+        >
+          <lucide-angular [img]="icons.X" [size]="14"></lucide-angular>
+        </button>
+      } @else {
+        <p class="ui-toast-message">{{ toast.message }}</p>
+        <button
+          type="button"
+          class="ui-toast-dismiss"
+          (click)="dismiss(toast.id)"
+          aria-label="Fermer la notification"
+        >
+          <lucide-angular [img]="icons.X" [size]="14"></lucide-angular>
+        </button>
+      }
     </div>
   }
 </div>

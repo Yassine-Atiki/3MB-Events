@@ -145,14 +145,24 @@ export class VipCheckInRealtimeService {
       .join(' ')
       .trim() || 'Participant';
     const kindLabel = payload.kind === 'VVIP' ? 'VVIP' : 'VIP';
-    const title = `${kindLabel} présent`;
-    const detail = `${name} · ${payload.ticketTypeName || kindLabel} · ${payload.eventTitle}`;
+    const ticket = payload.ticketTypeName?.trim() || kindLabel;
+    const eventTitle = payload.eventTitle?.trim() || 'Événement';
 
     this.ngZone.run(() => {
-      this.toast.info(`${title} — ${detail}`, 8000);
+      this.toast.vip({
+        kind: kindLabel,
+        participantName: name,
+        ticketTypeName: ticket,
+        eventTitle,
+        durationMs: 9000
+      });
       this.notificationStore.add({
-        title,
-        message: detail
+        kind: kindLabel,
+        title: `${kindLabel} à l’entrée`,
+        message: `${name} · ${ticket} · ${eventTitle}`,
+        participantName: name,
+        ticketTypeName: ticket,
+        eventTitle
       });
     });
   }

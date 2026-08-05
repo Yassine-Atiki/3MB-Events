@@ -1,28 +1,35 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { ToastService, ToastType } from './toast.service';
+import { Crown, LucideAngularModule, X } from 'lucide-angular';
 
-const TONE_CLASSES: Record<ToastType, string> = {
-  success: 'border-brand-teal/30 bg-brand-teal/10 text-brand-teal-dark',
-  error: 'border-red-200 bg-red-50 text-red-700',
-  info: 'border-blue-200 bg-blue-50 text-blue-700'
-};
+import { ToastService, ToastType } from './toast.service';
 
 @Component({
   selector: 'app-ui-toast-container',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [LucideAngularModule],
   templateUrl: './toast-container.component.html'
 })
 export class ToastContainerComponent {
   private readonly toastService = inject(ToastService);
 
   protected readonly toasts = this.toastService.toasts;
+  protected readonly icons = { Crown, X };
 
   protected dismiss(id: number): void {
     this.toastService.dismiss(id);
   }
 
   protected toastClasses(type: ToastType): string {
-    return TONE_CLASSES[type];
+    switch (type) {
+      case 'success':
+        return 'ui-toast ui-toast--success';
+      case 'error':
+        return 'ui-toast ui-toast--error';
+      case 'vip':
+        return 'ui-toast ui-toast--vip';
+      default:
+        return 'ui-toast ui-toast--info';
+    }
   }
 }
