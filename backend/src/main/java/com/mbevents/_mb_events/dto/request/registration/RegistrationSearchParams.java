@@ -9,6 +9,9 @@ public class RegistrationSearchParams {
     private Integer size;
     private String sort;
     private String eventId;
+    /** Exact email match (legacy). Prefer {@link #query} for UI search. */
     private String participantEmail;
+    /** Case-insensitive search on first name, last name, full name, or email. */
+    private String query;
     private RegistrationStatus status;
 }

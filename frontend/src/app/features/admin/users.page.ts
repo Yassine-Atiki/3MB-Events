@@ -18,6 +18,7 @@ import { AdminStatusSpectrumComponent } from '../../shared/admin/admin-status-sp
 import { AvatarComponent } from '../../shared/ui/avatar/avatar.component';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
 import { InputComponent } from '../../shared/ui/input/input.component';
+import { ListPaginationComponent, slicePage } from '../../shared/ui/list-pagination/list-pagination.component';
 import { ModalComponent } from '../../shared/ui/modal/modal.component';
 import { SelectComponent, SelectOption } from '../../shared/ui/select/select.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton/skeleton.component';
@@ -57,7 +58,8 @@ const STATUS_COLORS: Record<UserStatus, string> = {
     SelectComponent,
     SkeletonComponent,
     AdminDonutChartComponent,
-    AdminStatusSpectrumComponent
+    AdminStatusSpectrumComponent,
+    ListPaginationComponent
   ],
   template: `
     <div class="admin-page flex w-full flex-col gap-8">
@@ -149,7 +151,7 @@ const STATUS_COLORS: Record<UserStatus, string> = {
                 placeholder="Rechercher nom ou e-mail…"
                 [leadingIcon]="icons.Search"
                 [ngModel]="searchQuery()"
-                (ngModelChange)="searchQuery.set($event)"
+                (ngModelChange)="onSearchChange($event)"
               />
               <app-ui-select
                 class="w-44"
@@ -186,7 +188,7 @@ const STATUS_COLORS: Record<UserStatus, string> = {
                       </td>
                     </tr>
                   } @else {
-                    @for (user of filteredUsers(); track user.id) {
+                    @for (user of pagedUsers(); track user.id) {
                       <tr>
                         <td>
                           <div class="admin-user-cell">
@@ -245,6 +247,12 @@ const STATUS_COLORS: Record<UserStatus, string> = {
                 </tbody>
               </table>
             </div>
+            <app-list-pagination
+              [page]="page()"
+              [pageSize]="pageSize"
+              [total]="filteredUsers().length"
+              (pageChange)="page.set($event)"
+            />
           </section>
 
           <div class="flex flex-col gap-4 xl:col-span-4">
@@ -390,6 +398,8 @@ export class AdminUsersPage {
   protected readonly roleFilter = signal('all');
   protected readonly statusFilter = signal('all');
   protected readonly searchQuery = signal('');
+  protected readonly page = signal(0);
+  protected readonly pageSize = 10;
 
   protected readonly selectedUser = signal<User | null>(null);
   protected readonly pendingRole = signal<UserRole | ''>('');
@@ -404,6 +414,10 @@ export class AdminUsersPage {
       return haystack.includes(query);
     });
   });
+
+  protected readonly pagedUsers = computed(() =>
+    slicePage(this.filteredUsers(), this.page(), this.pageSize)
+  );
 
   protected readonly roleChart = computed<ChartPoint[]>(() => [
     { label: 'Organisateurs', value: this.roleCount('ORGANIZER') },
@@ -447,13 +461,20 @@ export class AdminUsersPage {
     this.fetchUsers();
   }
 
+  protected onSearchChange(value: string): void {
+    this.searchQuery.set(value);
+    this.page.set(0);
+  }
+
   protected onRoleFilterChange(value: string): void {
     this.roleFilter.set(value);
+    this.page.set(0);
     this.fetchUsers();
   }
 
   protected onStatusFilterChange(value: string): void {
     this.statusFilter.set(value);
+    this.page.set(0);
     this.fetchUsers();
   }
 

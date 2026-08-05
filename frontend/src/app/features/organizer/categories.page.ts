@@ -9,6 +9,7 @@ import { AdminDonutChartComponent } from '../../shared/admin/admin-donut-chart.c
 import { ButtonComponent } from '../../shared/ui/button/button.component';
 import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.component';
 import { InputComponent } from '../../shared/ui/input/input.component';
+import { ListPaginationComponent, slicePage } from '../../shared/ui/list-pagination/list-pagination.component';
 import { ModalComponent } from '../../shared/ui/modal/modal.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton/skeleton.component';
 import { ToastService } from '../../shared/ui/toast/toast.service';
@@ -44,7 +45,8 @@ const EMPTY_FORM: CategoryForm = { name: '', slug: '', icon: '', description: ''
     ModalComponent,
     SkeletonComponent,
     EmptyStateComponent,
-    AdminDonutChartComponent
+    AdminDonutChartComponent,
+    ListPaginationComponent
   ],
   template: `
     <div class="admin-page flex w-full flex-col gap-8">
@@ -138,7 +140,7 @@ const EMPTY_FORM: CategoryForm = { name: '', slug: '', icon: '', description: ''
                 placeholder="Filtrer une catégorie…"
                 [leadingIcon]="icons.Search"
                 [ngModel]="searchQuery()"
-                (ngModelChange)="searchQuery.set($event)"
+                (ngModelChange)="onSearchChange($event)"
               />
             </div>
 
@@ -151,7 +153,7 @@ const EMPTY_FORM: CategoryForm = { name: '', slug: '', icon: '', description: ''
               </div>
             } @else {
               <div class="admin-category-grid mt-6">
-                @for (category of filteredCategories(); track category.id) {
+                @for (category of pagedCategories(); track category.id) {
                   <button
                     type="button"
                     class="admin-category-card"
@@ -173,6 +175,12 @@ const EMPTY_FORM: CategoryForm = { name: '', slug: '', icon: '', description: ''
                   </button>
                 }
               </div>
+              <app-list-pagination
+                [page]="page()"
+                [pageSize]="pageSize"
+                [total]="filteredCategories().length"
+                (pageChange)="page.set($event)"
+              />
             }
           </section>
 
@@ -290,6 +298,8 @@ export class OrganizerCategoriesPage {
   protected readonly categories = signal<Category[]>([]);
   protected readonly loading = signal(true);
   protected readonly searchQuery = signal('');
+  protected readonly page = signal(0);
+  protected readonly pageSize = 6;
 
   protected readonly modalOpen = signal(false);
   protected readonly editing = signal<Category | null>(null);
@@ -306,6 +316,10 @@ export class OrganizerCategoriesPage {
       return haystack.includes(query);
     });
   });
+
+  protected readonly pagedCategories = computed(() =>
+    slicePage(this.filteredCategories(), this.page(), this.pageSize)
+  );
 
   protected readonly totalEvents = computed(() =>
     this.categories().reduce((sum, category) => sum + (category.eventCount ?? 0), 0)
@@ -340,6 +354,11 @@ export class OrganizerCategoriesPage {
 
   constructor() {
     this.fetchCategories();
+  }
+
+  protected onSearchChange(value: string): void {
+    this.searchQuery.set(value);
+    this.page.set(0);
   }
 
   protected initials(name: string): string {

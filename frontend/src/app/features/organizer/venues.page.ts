@@ -8,6 +8,7 @@ import { AdminDonutChartComponent } from '../../shared/admin/admin-donut-chart.c
 import { ButtonComponent } from '../../shared/ui/button/button.component';
 import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.component';
 import { InputComponent } from '../../shared/ui/input/input.component';
+import { ListPaginationComponent, slicePage } from '../../shared/ui/list-pagination/list-pagination.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton/skeleton.component';
 import { ToastService } from '../../shared/ui/toast/toast.service';
 import { VenueEditorModalComponent } from '../../shared/venues/venue-editor-modal.component';
@@ -24,7 +25,8 @@ import { VenueEditorModalComponent } from '../../shared/venues/venue-editor-moda
     SkeletonComponent,
     EmptyStateComponent,
     AdminDonutChartComponent,
-    VenueEditorModalComponent
+    VenueEditorModalComponent,
+    ListPaginationComponent
   ],
   template: `
     <div class="admin-page flex w-full flex-col gap-8">
@@ -118,7 +120,7 @@ import { VenueEditorModalComponent } from '../../shared/venues/venue-editor-moda
                 placeholder="Rechercher un lieu…"
                 [leadingIcon]="icons.Search"
                 [ngModel]="searchQuery()"
-                (ngModelChange)="searchQuery.set($event)"
+                (ngModelChange)="onSearchChange($event)"
               />
             </div>
 
@@ -127,7 +129,7 @@ import { VenueEditorModalComponent } from '../../shared/venues/venue-editor-moda
                 type="button"
                 class="admin-city-filter-chip"
                 [class.admin-city-filter-chip--active]="cityFilter() === 'all'"
-                (click)="cityFilter.set('all')"
+                (click)="setCityFilter('all')"
               >
                 Toutes les villes
               </button>
@@ -136,7 +138,7 @@ import { VenueEditorModalComponent } from '../../shared/venues/venue-editor-moda
                   type="button"
                   class="admin-city-filter-chip"
                   [class.admin-city-filter-chip--active]="cityFilter() === city"
-                  (click)="cityFilter.set(city)"
+                  (click)="setCityFilter(city)"
                 >
                   {{ city }}
                 </button>
@@ -152,7 +154,7 @@ import { VenueEditorModalComponent } from '../../shared/venues/venue-editor-moda
               </div>
             } @else {
               <div class="admin-venue-grid mt-6">
-                @for (venue of filteredVenues(); track venue.id) {
+                @for (venue of pagedVenues(); track venue.id) {
                   <button type="button" class="admin-venue-card" (click)="openEdit(venue)">
                     <div class="admin-venue-card-cover">
                       <span class="admin-venue-card-city">
@@ -179,6 +181,12 @@ import { VenueEditorModalComponent } from '../../shared/venues/venue-editor-moda
                   </button>
                 }
               </div>
+              <app-list-pagination
+                [page]="page()"
+                [pageSize]="pageSize"
+                [total]="filteredVenues().length"
+                (pageChange)="page.set($event)"
+              />
             }
           </section>
 
@@ -243,6 +251,8 @@ export class OrganizerVenuesPage {
   protected readonly loading = signal(true);
   protected readonly searchQuery = signal('');
   protected readonly cityFilter = signal('all');
+  protected readonly page = signal(0);
+  protected readonly pageSize = 6;
 
   protected readonly modalOpen = signal(false);
   protected readonly editing = signal<Venue | null>(null);
@@ -261,6 +271,10 @@ export class OrganizerVenuesPage {
       return haystack.includes(query);
     });
   });
+
+  protected readonly pagedVenues = computed(() =>
+    slicePage(this.filteredVenues(), this.page(), this.pageSize)
+  );
 
   protected readonly totalCapacity = computed(() =>
     this.venues().reduce((sum, venue) => sum + (venue.capacity ?? 0), 0)
@@ -293,6 +307,16 @@ export class OrganizerVenuesPage {
 
   constructor() {
     this.fetchVenues();
+  }
+
+  protected onSearchChange(value: string): void {
+    this.searchQuery.set(value);
+    this.page.set(0);
+  }
+
+  protected setCityFilter(city: string): void {
+    this.cityFilter.set(city);
+    this.page.set(0);
   }
 
   protected capacityWidth(capacity: number): number {

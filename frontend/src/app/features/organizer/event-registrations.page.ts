@@ -1,9 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, viewChild, ElementRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked, viewChild, ElementRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ArrowLeft, Copy, Download, FileSpreadsheet, Link2, LucideAngularModule, Mail, Plus, Search, Trash2, UserPlus } from 'lucide-angular';
-import { catchError, concatMap, from, of, toArray } from 'rxjs';
+import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Download, FileSpreadsheet, Link2, LucideAngularModule, Mail, Plus, Search, Trash2, UserPlus } from 'lucide-angular';
+import { catchError, concatMap, finalize, forkJoin, from, of, toArray } from 'rxjs';
 
 import { EventService } from '../../core/api/event.service';
 import { RegistrationService } from '../../core/api/registration.service';
@@ -81,7 +81,7 @@ import { ToastService } from '../../shared/ui/toast/toast.service';
           </app-ui-button>
           <app-ui-button
             variant="secondary"
-            [disabled]="sendingAll() || filteredRegistrations().length === 0"
+            [disabled]="sendingAll() || totalElements() === 0"
             (clicked)="sendAllTickets()"
           >
             <lucide-angular [img]="icons.Mail" [size]="16"></lucide-angular>
@@ -145,23 +145,23 @@ import { ToastService } from '../../shared/ui/toast/toast.service';
           class="shrink-0"
           [options]="statusPills()"
           [value]="statusFilter()"
-          (valueChange)="statusFilter.set($event)"
+          (valueChange)="onStatusFilterChange($event)"
           ariaLabel="Filtrer par statut"
         />
         <app-ui-input
           class="min-w-0 flex-1"
           type="search"
-          placeholder="Rechercher par nom…"
+          placeholder="Rechercher par nom ou e-mail…"
           [leadingIcon]="icons.Search"
           [ngModel]="searchQuery()"
-          (ngModelChange)="searchQuery.set($event)"
+          (ngModelChange)="onSearchChange($event)"
         />
       </div>
 
       <div class="mt-4">
         @if (loading()) {
           <app-ui-skeleton height="400px" rounded="2xl" />
-        } @else if (filteredRegistrations().length === 0) {
+        } @else if (registrations().length === 0) {
           <app-ui-empty-state
             title="Aucun participant"
             description="Ajoutez un participant manuellement ou partagez le lien d'inscription public."
@@ -185,7 +185,7 @@ import { ToastService } from '../../shared/ui/toast/toast.service';
                 </tr>
               </thead>
               <tbody>
-                @for (row of filteredRegistrations(); track row.id) {
+                @for (row of registrations(); track row.id) {
                   <tr
                     class="cursor-pointer"
                     tabindex="0"
@@ -252,6 +252,37 @@ import { ToastService } from '../../shared/ui/toast/toast.service';
               </tbody>
             </table>
           </div>
+          @if (totalPages() > 1) {
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-text-secondary">
+              <span>
+                {{ pageRangeLabel() }}
+                · {{ totalElements() }} au total
+              </span>
+              <div class="flex items-center gap-2">
+                <app-ui-button
+                  size="sm"
+                  variant="secondary"
+                  [disabled]="page() <= 0 || loading()"
+                  (clicked)="goToPage(page() - 1)"
+                >
+                  <lucide-angular [img]="icons.ChevronLeft" [size]="14"></lucide-angular>
+                  Précédent
+                </app-ui-button>
+                <span class="font-mono text-xs tabular-nums text-text-primary">
+                  {{ page() + 1 }} / {{ totalPages() }}
+                </span>
+                <app-ui-button
+                  size="sm"
+                  variant="secondary"
+                  [disabled]="page() + 1 >= totalPages() || loading()"
+                  (clicked)="goToPage(page() + 1)"
+                >
+                  Suivant
+                  <lucide-angular [img]="icons.ChevronRight" [size]="14"></lucide-angular>
+                </app-ui-button>
+              </div>
+            </div>
+          }
         }
       </div>
 
@@ -475,9 +506,23 @@ export class EventRegistrationsPage {
   private readonly toast = inject(ToastService);
   private readonly confirmDialog = inject(ConfirmDialogService);
 
-  protected readonly icons = { ArrowLeft, Download, UserPlus, Plus, Link2, Copy, FileSpreadsheet, Mail, Search, Trash2 };
+  protected readonly icons = {
+    ArrowLeft,
+    ChevronLeft,
+    ChevronRight,
+    Download,
+    UserPlus,
+    Plus,
+    Link2,
+    Copy,
+    FileSpreadsheet,
+    Mail,
+    Search,
+    Trash2
+  };
 
   private readonly importFileInput = viewChild<ElementRef<HTMLInputElement>>('importFileInput');
+  private searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly loading = signal(true);
   protected readonly publicLinkLoading = signal(false);
@@ -488,6 +533,18 @@ export class EventRegistrationsPage {
   protected readonly ticketTypeNames = signal<Record<string, string>>({});
   protected readonly statusFilter = signal('all');
   protected readonly searchQuery = signal('');
+  protected readonly page = signal(0);
+  protected readonly pageSize = signal(10);
+  protected readonly totalElements = signal(0);
+  protected readonly totalPages = signal(0);
+  protected readonly statusCounts = signal<Record<string, number>>({
+    all: 0,
+    PENDING: 0,
+    CONFIRMED: 0,
+    CANCELLED: 0,
+    ATTENDED: 0,
+    WAITLIST: 0
+  });
   protected readonly deletingId = signal<string | null>(null);
   protected readonly changingTicketTypeId = signal<string | null>(null);
   protected readonly drawerOpen = signal(false);
@@ -531,19 +588,6 @@ export class EventRegistrationsPage {
     ticketTypeId: ''
   };
 
-  protected readonly filteredRegistrations = computed(() => {
-    const filter = this.statusFilter();
-    const query = this.searchQuery().trim().toLowerCase();
-    return this.registrations().filter((r) => {
-      if (filter !== 'all' && r.status !== filter) return false;
-      if (query) {
-        const name = `${r.participantFirstName} ${r.participantLastName}`.toLowerCase();
-        if (!name.includes(query)) return false;
-      }
-      return true;
-    });
-  });
-
   protected readonly ticketTypeOptions = computed<SelectOption[]>(() =>
     this.ticketTypes().map((type) => ({
       value: type.id,
@@ -558,23 +602,29 @@ export class EventRegistrationsPage {
   });
 
   protected readonly statusPills = computed<PillOption[]>(() => {
-    const all = this.registrations();
-    const count = (status: RegistrationStatus | 'all') =>
-      status === 'all' ? all.length : all.filter((r) => r.status === status).length;
-
+    const counts = this.statusCounts();
     return [
-      { value: 'all', label: 'Tous', count: count('all') },
-      { value: 'PENDING', label: 'En attente', count: count('PENDING') },
-      { value: 'CONFIRMED', label: 'Confirmées', count: count('CONFIRMED') },
-      { value: 'CANCELLED', label: 'Annulées', count: count('CANCELLED') },
-      { value: 'ATTENDED', label: 'Présents', count: count('ATTENDED') }
+      { value: 'all', label: 'Tous', count: counts['all'] ?? 0 },
+      { value: 'PENDING', label: 'En attente', count: counts['PENDING'] ?? 0 },
+      { value: 'CONFIRMED', label: 'Confirmées', count: counts['CONFIRMED'] ?? 0 },
+      { value: 'CANCELLED', label: 'Annulées', count: counts['CANCELLED'] ?? 0 },
+      { value: 'ATTENDED', label: 'Présents', count: counts['ATTENDED'] ?? 0 }
     ];
+  });
+
+  protected readonly pageRangeLabel = computed(() => {
+    const total = this.totalElements();
+    if (total === 0) return '0 participant';
+    const start = this.page() * this.pageSize() + 1;
+    const end = Math.min(total, (this.page() + 1) * this.pageSize());
+    return `${start}–${end}`;
   });
 
   constructor() {
     effect(() => {
       const eventId = this.id();
-      if (eventId) this.load(eventId);
+      // Only react to route id — do not track page/filters (otherwise "Suivant" resets to page 0).
+      if (eventId) untracked(() => this.load(eventId));
     });
   }
 
@@ -664,18 +714,24 @@ export class EventRegistrationsPage {
   }
 
   protected exportCsv(): void {
-    const rows = this.filteredRegistrations();
-    if (rows.length === 0) {
-      this.toast.info('Aucune inscription à exporter.');
-      return;
-    }
+    const eventId = this.id();
+    if (!eventId) return;
 
-    downloadRegistrationsCsv(rows, {
-      ticketTypeNames: this.ticketTypeNames(),
-      eventTitle: this.eventTitle(),
-      statusLabel: (status) => registrationFunctionalStatus(status).label
+    this.fetchAllMatchingRegistrations(eventId).subscribe({
+      next: (rows) => {
+        if (rows.length === 0) {
+          this.toast.info('Aucune inscription à exporter.');
+          return;
+        }
+        downloadRegistrationsCsv(rows, {
+          ticketTypeNames: this.ticketTypeNames(),
+          eventTitle: this.eventTitle(),
+          statusLabel: (status) => registrationFunctionalStatus(status).label
+        });
+        this.toast.success(`${rows.length} inscription(s) exportée(s).`);
+      },
+      error: () => this.toast.error("Impossible d'exporter les inscriptions.")
     });
-    this.toast.success(`${rows.length} inscription(s) exportée(s).`);
   }
 
   protected canSendTicket(row: Registration): boolean {
@@ -805,9 +861,11 @@ export class EventRegistrationsPage {
         next: (created) => {
           const ok = created.filter((item): item is Registration => !!item);
           const failed = created.length - ok.length;
-          this.registrations.update((list) => [...ok, ...list]);
           this.importSubmitting.set(false);
           this.closeImportDrawer();
+          this.page.set(0);
+          this.reloadRegistrations();
+          this.refreshStatusCounts(eventId);
           if (failed === 0) {
             this.toast.success(`${ok.length} participant(s) importé(s).`);
           } else {
@@ -893,8 +951,10 @@ export class EventRegistrationsPage {
       .subscribe({
         next: (created) => {
           this.addSubmitting.set(false);
-          this.registrations.update((list) => [created, ...list]);
           this.closeAddDrawer();
+          this.page.set(0);
+          this.reloadRegistrations();
+          this.refreshStatusCounts(eventId);
           this.toast.success('Participant inscrit avec succès.');
         },
         error: (err: { error?: { code?: string; message?: string } }) => {
@@ -920,9 +980,15 @@ export class EventRegistrationsPage {
     this.deletingId.set(row.id);
     this.registrationService.delete(row.id).subscribe({
       next: () => {
-        this.registrations.update((list) => list.filter((r) => r.id !== row.id));
         this.deletingId.set(null);
         this.toast.success('Participant supprimé.');
+        const eventId = this.id();
+        if (!eventId) return;
+        if (this.registrations().length <= 1 && this.page() > 0) {
+          this.page.update((p) => p - 1);
+        }
+        this.reloadRegistrations();
+        this.refreshStatusCounts(eventId);
       },
       error: () => {
         this.deletingId.set(null);
@@ -937,6 +1003,11 @@ export class EventRegistrationsPage {
         this.registrations.update((list) => list.map((r) => (r.id === updated.id ? updated : r)));
         this.selectedRegistration.set(updated);
         this.toast.success(status === 'CONFIRMED' ? 'Inscription validée.' : 'Inscription refusée.');
+        const eventId = this.id();
+        if (eventId) {
+          this.reloadRegistrations();
+          this.refreshStatusCounts(eventId);
+        }
       },
       error: () => this.toast.error('Une erreur est survenue.')
     });
@@ -963,6 +1034,7 @@ export class EventRegistrationsPage {
   }
 
   private load(eventId: string): void {
+    this.page.set(0);
     this.loading.set(true);
 
     this.eventService.getById(eventId).subscribe({
@@ -986,16 +1058,142 @@ export class EventRegistrationsPage {
       }
     });
 
-    this.registrationService.search({ eventId, page: 0, size: 200 }).subscribe({
-      next: (res) => {
-        this.registrations.set(res.content);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.registrations.set([]);
-        this.loading.set(false);
+    this.reloadRegistrations();
+    this.refreshStatusCounts(eventId);
+  }
+
+  protected onStatusFilterChange(value: string): void {
+    this.statusFilter.set(value);
+    this.page.set(0);
+    this.reloadRegistrations();
+  }
+
+  protected onSearchChange(value: string): void {
+    this.searchQuery.set(value);
+    if (this.searchDebounceTimer) clearTimeout(this.searchDebounceTimer);
+    this.searchDebounceTimer = setTimeout(() => {
+      this.page.set(0);
+      this.reloadRegistrations();
+      const eventId = this.id();
+      if (eventId) this.refreshStatusCounts(eventId);
+    }, 300);
+  }
+
+  protected goToPage(page: number): void {
+    const max = Math.max(0, this.totalPages() - 1);
+    const next = Math.min(Math.max(0, page), max);
+    if (next === this.page()) return;
+    this.page.set(next);
+    this.reloadRegistrations();
+  }
+
+  private reloadRegistrations(): void {
+    const eventId = this.id();
+    if (!eventId) return;
+
+    this.loading.set(true);
+    const status = this.statusFilter();
+    const query = this.searchQuery().trim();
+
+    this.registrationService
+      .search({
+        eventId,
+        page: this.page(),
+        size: this.pageSize(),
+        sort: 'createdAt,desc',
+        status: status === 'all' ? undefined : (status as RegistrationStatus),
+        query: query || undefined
+      })
+      .pipe(finalize(() => this.loading.set(false)))
+      .subscribe({
+        next: (res) => {
+          this.registrations.set(res.content);
+          this.totalElements.set(res.totalElements);
+          this.totalPages.set(Math.max(1, res.totalPages));
+          if (res.totalElements === 0) {
+            this.totalPages.set(0);
+          }
+          // If filter emptied the current page, step back.
+          if (res.content.length === 0 && this.page() > 0 && res.totalPages > 0) {
+            this.page.set(Math.max(0, res.totalPages - 1));
+            this.reloadRegistrations();
+          }
+        },
+        error: () => {
+          this.registrations.set([]);
+          this.totalElements.set(0);
+          this.totalPages.set(0);
+        }
+      });
+  }
+
+  private refreshStatusCounts(eventId: string): void {
+    const query = this.searchQuery().trim() || undefined;
+    const statuses: Array<RegistrationStatus | undefined> = [
+      undefined,
+      'PENDING',
+      'CONFIRMED',
+      'CANCELLED',
+      'ATTENDED'
+    ];
+
+    forkJoin(
+      statuses.map((status) =>
+        this.registrationService.search({
+          eventId,
+          page: 0,
+          size: 1,
+          status,
+          query
+        })
+      )
+    ).subscribe({
+      next: (pages) => {
+        this.statusCounts.set({
+          all: pages[0].totalElements,
+          PENDING: pages[1].totalElements,
+          CONFIRMED: pages[2].totalElements,
+          CANCELLED: pages[3].totalElements,
+          ATTENDED: pages[4].totalElements,
+          WAITLIST: 0
+        });
       }
     });
+  }
+
+  private fetchAllMatchingRegistrations(eventId: string) {
+    const status = this.statusFilter();
+    const query = this.searchQuery().trim();
+    const size = 100;
+
+    return this.registrationService
+      .search({
+        eventId,
+        page: 0,
+        size,
+        sort: 'createdAt,desc',
+        status: status === 'all' ? undefined : (status as RegistrationStatus),
+        query: query || undefined
+      })
+      .pipe(
+        concatMap((first) => {
+          const pages = Math.max(1, first.totalPages);
+          if (pages === 1) return of(first.content);
+          const rest = Array.from({ length: pages - 1 }, (_, i) =>
+            this.registrationService.search({
+              eventId,
+              page: i + 1,
+              size,
+              sort: 'createdAt,desc',
+              status: status === 'all' ? undefined : (status as RegistrationStatus),
+              query: query || undefined
+            })
+          );
+          return forkJoin(rest).pipe(
+            concatMap((others) => of([...first.content, ...others.flatMap((p) => p.content)]))
+          );
+        })
+      );
   }
 
   private resetAddForm(): void {

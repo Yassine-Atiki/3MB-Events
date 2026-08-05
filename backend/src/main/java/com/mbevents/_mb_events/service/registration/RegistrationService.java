@@ -80,6 +80,20 @@ public class RegistrationService {
             spec = spec.and((root, query, cb) ->
                     cb.equal(cb.lower(root.get("participantEmail")), email));
         }
+        if (StringUtils.hasText(params.getQuery())) {
+            String q = "%" + params.getQuery().trim().toLowerCase() + "%";
+            spec = spec.and((root, query, cb) -> {
+                var fullName = cb.lower(cb.concat(
+                        cb.concat(root.get("participantFirstName"), " "),
+                        root.get("participantLastName")));
+                return cb.or(
+                        cb.like(cb.lower(root.get("participantFirstName")), q),
+                        cb.like(cb.lower(root.get("participantLastName")), q),
+                        cb.like(cb.lower(root.get("participantEmail")), q),
+                        cb.like(fullName, q)
+                );
+            });
+        }
         if (params.getStatus() != null) {
             spec = spec.and((root, query, cb) -> cb.equal(root.get("status"), params.getStatus()));
         }

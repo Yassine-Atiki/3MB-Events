@@ -21,6 +21,8 @@ export interface CreateRegistrationRequest {
 export interface RegistrationSearchParams extends PageRequest {
   eventId?: string;
   participantEmail?: string;
+  /** Case-insensitive search on name / email (server-side). */
+  query?: string;
   status?: RegistrationStatus;
 }
 
@@ -34,6 +36,7 @@ export class RegistrationService {
     if (params.sort) httpParams = httpParams.set('sort', params.sort);
     if (params.eventId) httpParams = httpParams.set('eventId', params.eventId);
     if (params.participantEmail) httpParams = httpParams.set('participantEmail', params.participantEmail);
+    if (params.query) httpParams = httpParams.set('query', params.query);
     if (params.status) httpParams = httpParams.set('status', params.status);
     return this.http.get<PageResponse<Registration>>(this.baseUrl, { params: httpParams });
   }

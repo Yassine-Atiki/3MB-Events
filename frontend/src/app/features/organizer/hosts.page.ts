@@ -13,6 +13,7 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.com
 import { InputComponent } from '../../shared/ui/input/input.component';
 import { ModalComponent } from '../../shared/ui/modal/modal.component';
 import { SkeletonComponent } from '../../shared/ui/skeleton/skeleton.component';
+import { ListPaginationComponent, slicePage } from '../../shared/ui/list-pagination/list-pagination.component';
 import { ToastService } from '../../shared/ui/toast/toast.service';
 import { ConfirmDialogService } from '../../shared/ui/confirm-dialog/confirm-dialog.service';
 
@@ -33,7 +34,8 @@ function extractErrorMessage(error: HttpErrorResponse, fallback: string): string
     InputComponent,
     ModalComponent,
     SkeletonComponent,
-    EmptyStateComponent
+    EmptyStateComponent,
+    ListPaginationComponent
   ],
   styles: [
     `
@@ -264,7 +266,7 @@ function extractErrorMessage(error: HttpErrorResponse, fallback: string): string
               placeholder="Rechercher…"
               [leadingIcon]="icons.Search"
               [ngModel]="searchQuery()"
-              (ngModelChange)="searchQuery.set($event)"
+              (ngModelChange)="onSearchChange($event)"
             />
           </div>
 
@@ -285,7 +287,7 @@ function extractErrorMessage(error: HttpErrorResponse, fallback: string): string
                   </tr>
                 </thead>
                 <tbody>
-                  @for (host of filteredHosts(); track host.id) {
+                  @for (host of pagedHosts(); track host.id) {
                     <tr class="border-b border-border-subtle/60">
                       <td class="px-3 py-4">
                         <p class="font-medium text-text-primary">{{ host.firstName }} {{ host.lastName }}</p>
@@ -355,6 +357,12 @@ function extractErrorMessage(error: HttpErrorResponse, fallback: string): string
                 </tbody>
               </table>
             </div>
+            <app-list-pagination
+              [page]="page()"
+              [pageSize]="pageSize"
+              [total]="filteredHosts().length"
+              (pageChange)="page.set($event)"
+            />
           }
         </section>
       }
@@ -537,6 +545,8 @@ export class OrganizerHostsPage implements OnInit {
   protected readonly hosts = signal<Host[]>([]);
   protected readonly events = signal<Event[]>([]);
   protected readonly searchQuery = signal('');
+  protected readonly page = signal(0);
+  protected readonly pageSize = 10;
   protected readonly createEventSearch = signal('');
   protected readonly assignmentEventSearch = signal('');
 
@@ -602,8 +612,17 @@ export class OrganizerHostsPage implements OnInit {
     );
   });
 
+  protected readonly pagedHosts = computed(() =>
+    slicePage(this.filteredHosts(), this.page(), this.pageSize)
+  );
+
   ngOnInit(): void {
     this.loadData();
+  }
+
+  protected onSearchChange(value: string): void {
+    this.searchQuery.set(value);
+    this.page.set(0);
   }
 
   protected assignedEvents(host: Host): Event[] {
