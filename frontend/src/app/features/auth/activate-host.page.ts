@@ -1,7 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, input, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import { AuthService } from '../../core/api/auth.service';
@@ -15,7 +14,7 @@ import { passwordsMatchValidator } from '../../shared/utils/validators';
 @Component({
   selector: 'app-activate-host-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, ButtonComponent, InputComponent, SkeletonComponent],
+  imports: [ReactiveFormsModule, ButtonComponent, InputComponent, SkeletonComponent],
   template: `
     <div class="mb-7 text-center">
       <h1 class="text-2xl font-bold tracking-tight text-text-primary">Activer votre compte hôte</h1>
@@ -30,16 +29,13 @@ import { passwordsMatchValidator } from '../../shared/utils/validators';
       <div class="rounded-2xl border border-status-cancelled/20 bg-status-cancelled/8 p-5 text-center text-sm text-status-cancelled">
         {{ infoError() }}
       </div>
-      <a routerLink="/auth/connexion" class="mt-6 block text-center text-sm text-brand-teal hover:underline">
-        Retour à la connexion
-      </a>
+      <p class="mt-4 text-center text-sm text-text-secondary">
+        Contactez votre organisateur pour obtenir un nouveau lien d'activation.
+      </p>
     } @else if (done()) {
       <div class="rounded-2xl border border-brand-teal/20 bg-brand-teal/8 p-5 text-center text-sm font-medium text-brand-teal-dark shadow-card">
         Compte activé avec succès. Connectez-vous sur l'application mobile avec votre e-mail et ce mot de passe.
       </div>
-      <a routerLink="/auth/connexion" class="mt-6 block">
-        <app-ui-button class="w-full">Aller à la connexion web</app-ui-button>
-      </a>
     } @else if (info(); as hostInfo) {
       <div class="mb-5 rounded-2xl border border-border-subtle bg-surface-elevated p-4 text-sm">
         <p class="font-medium text-text-primary">{{ hostInfo.firstName }} {{ hostInfo.lastName }}</p>
@@ -71,7 +67,6 @@ export class ActivateHostPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
-  private readonly router = inject(Router);
 
   protected readonly loadingInfo = signal(true);
   protected readonly submitting = signal(false);
@@ -113,7 +108,6 @@ export class ActivateHostPage implements OnInit {
       .subscribe({
         next: () => {
           this.done.set(true);
-          setTimeout(() => this.router.navigate(['/auth/connexion']), 3000);
         },
         error: (error: HttpErrorResponse) => {
           this.toast.error(
