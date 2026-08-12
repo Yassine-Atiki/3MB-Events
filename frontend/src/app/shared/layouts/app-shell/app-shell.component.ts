@@ -111,6 +111,9 @@ export class AppShellComponent {
     }
   });
 
+  /** VIP/VVIP door alerts — organizers only. */
+  protected readonly showNotifications = computed(() => this.user()?.role === 'ORGANIZER');
+
   protected readonly navItems = computed<NavItem[]>(() => {
     switch (this.user()?.role) {
       case 'ORGANIZER':

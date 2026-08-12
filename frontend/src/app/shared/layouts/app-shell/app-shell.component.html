@@ -37,6 +37,7 @@
         </div>
 
         <div class="lumina-header-actions">
+          @if (showNotifications()) {
           <div class="relative" #notificationsMenu>
             <button
               type="button"
@@ -136,6 +137,7 @@
               </div>
             }
           </div>
+          }
 
           <div class="relative" #userMenu>
             <button type="button" class="lumina-user-pill" (click)="toggleUserMenu()">

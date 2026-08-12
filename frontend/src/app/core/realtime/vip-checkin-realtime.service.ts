@@ -33,7 +33,7 @@ export class VipCheckInRealtimeService {
   private abort: AbortController | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
-  /** Call once from the organizer/admin shell. */
+  /** Call once from the organizer shell. */
   start(): void {
     if (this.started) {
       return;
