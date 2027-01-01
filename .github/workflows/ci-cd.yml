@@ -222,3 +222,137 @@ jobs:
       - name: Logout from registry
         if: always()
         run: docker logout ghcr.io
+
+
+  # ==========================
+  # CD - VALIDATE COMPOSE
+  # ==========================
+
+  compose-config:
+    name: CD - Validate Compose
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Validate ephemeral Compose configuration
+        env:
+          BACKEND_IMAGE: example.invalid/backend:ci
+          FRONTEND_IMAGE: example.invalid/frontend:ci
+          CI_DB_PASSWORD: validation-only
+          CI_JWT_SECRET: validation-only
+          CI_TOTP_KEY: validation-only
+        run: docker compose -f docker-compose.ci.yml config --quiet
+
+  # ==========================
+  # CD - EPHEMERAL STAGING
+  # ==========================
+
+  deploy-ephemeral:
+    name: CD - Ephemeral Staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    needs:
+      - docker-publish
+      - compose-config
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+
+    environment: ephemeral-staging
+    permissions:
+      contents: read
+      packages: read
+    env:
+      COMPOSE_PROJECT_NAME: 3mb-events-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      COMPOSE_FILE: docker-compose.ci.yml
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Generate disposable environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          db_password="$(openssl rand -hex 32)"
+          jwt_secret="$(openssl rand -hex 32)"
+          totp_key="$(openssl rand -base64 32)"
+          for value in "$db_password" "$jwt_secret" "$totp_key"; do
+            echo "::add-mask::$value"
+          done
+          {
+            echo "BACKEND_IMAGE=ghcr.io/$owner/3mb-events-backend:$GITHUB_SHA"
+            echo "FRONTEND_IMAGE=ghcr.io/$owner/3mb-events-frontend:$GITHUB_SHA"
+            echo "CI_DB_PASSWORD=$db_password"
+            echo "CI_JWT_SECRET=$jwt_secret"
+            echo "CI_TOTP_KEY=$totp_key"
+          } > "$RUNNER_TEMP/3mb-ci.env"
+
+      - name: Pull published images
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker compose --env-file "$RUNNER_TEMP/3mb-ci.env" pull
+
+      - name: Deploy application
+        run: docker compose --env-file "$RUNNER_TEMP/3mb-ci.env" up -d --no-build --pull never
+
+      - name: Run health checks and smoke tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 36); do
+            if curl -fsS --max-time 5 http://127.0.0.1:8080/actuator/health | jq -e '.status == "UP"' >/dev/null &&
+               curl -fsS --max-time 5 http://127.0.0.1:8088/health >/dev/null; then
+              echo "Backend and frontend are healthy"
+              break
+            fi
+            if [ "$attempt" -eq 36 ]; then
+              echo "::error::Application did not become healthy"
+              exit 1
+            fi
+            sleep 5
+          done
+          curl -fsS --max-time 10 http://127.0.0.1:8088/ >/dev/null
+          status="$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:8088/api/auth/me)"
+          test "$status" = "401"
+          docker compose --env-file "$RUNNER_TEMP/3mb-ci.env" ps
+          echo "Smoke tests passed; Nginx serves the frontend and proxies protected API requests"
+
+      - name: Collect diagnostic logs on failure
+        if: failure()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/3mb-ci.env" ]; then
+            docker compose --env-file "$RUNNER_TEMP/3mb-ci.env" logs --no-color --tail=100
+          fi
+
+      - name: Destroy temporary environment
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f "$RUNNER_TEMP/3mb-ci.env" ]; then
+            trap 'rm -f "$RUNNER_TEMP/3mb-ci.env"' EXIT
+            docker compose --env-file "$RUNNER_TEMP/3mb-ci.env" down --volumes --remove-orphans
+          fi
+
+      - name: Write deployment summary
+        run: |
+          {
+            echo "## Ephemeral staging deployment"
+            echo "- Revision: \`$GITHUB_SHA\`"
+            echo "- PostgreSQL, backend and frontend started successfully."
+            echo "- Health checks and HTTP smoke tests passed."
+            echo "- Containers, network and temporary database volume removed."
+            echo "- No persistent public URL is provided."
+          } >> "$GITHUB_STEP_SUMMARY"
