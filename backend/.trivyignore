@@ -1,0 +1,7 @@
+# Temporary security exception for the academic environment only.
+# CVE-2026-142242: JJWT JWE decompression vulnerability.
+# Only compact signed JWS tokens are accepted.
+# JWE decryption and JWT decompression are explicitly disabled.
+# Regression tests verify rejection of encrypted and compressed JWTs.
+# Review when an upstream fix is released or before expiry.
+CVE-2026-142242 exp:2027-02-01

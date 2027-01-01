@@ -3,9 +3,12 @@ package com.mbevents._mb_events.security;
 import com.mbevents._mb_events.config.AppProperties;
 import com.mbevents._mb_events.enums.UserRole;
 import com.mbevents._mb_events.enums.UserStatus;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.UUID;
 
@@ -56,5 +59,33 @@ class JwtServiceTest {
     @Test
     void isValid_returnsFalseForGarbageToken() {
         assertFalse(jwtService.isValid("not-a-real-token"));
+    }
+
+    @Test
+    void isValid_rejectsEncryptedJwt() {
+        var key = Jwts.ENC.A256GCM.key().build();
+
+        String token = Jwts.builder()
+                .subject(UUID.randomUUID().toString())
+                .encryptWith(key, Jwts.ENC.A256GCM)
+                .compact();
+
+        assertFalse(jwtService.isValid(token));
+    }
+
+    @Test
+    void isValid_rejectsCompressedJwt() {
+        var key = Keys.hmacShaKeyFor(
+                "test-secret-must-be-at-least-256-bits-long-for-hs256-alg!!"
+                        .getBytes(StandardCharsets.UTF_8)
+        );
+
+        String token = Jwts.builder()
+                .subject(UUID.randomUUID().toString())
+                .compressWith(Jwts.ZIP.GZIP)
+                .signWith(key, Jwts.SIG.HS256)
+                .compact();
+
+        assertFalse(jwtService.isValid(token));
     }
 }

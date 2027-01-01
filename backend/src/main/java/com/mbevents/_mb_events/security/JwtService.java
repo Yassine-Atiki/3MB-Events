@@ -107,13 +107,20 @@ public class JwtService {
     }
 
     private Claims parseClaims(String token) {
-        return Jwts.parser()
-                .verifyWith(signingKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
+    // Accepter uniquement les jetons JWS à trois segments.
+    if (token == null ||
+            token.chars().filter(ch -> ch == '.').count() != 2) {
+        throw new JwtException("Only signed JWTs are supported");
     }
 
+    return Jwts.parser()
+            .verifyWith(signingKey())
+            .zip().clear().and()
+            .enc().clear().and()
+            .build()
+            .parseSignedClaims(token)
+            .getPayload();
+    }
     private SecretKey signingKey() {
         return Keys.hmacShaKeyFor(appProperties.getJwt().getSecret().getBytes(StandardCharsets.UTF_8));
     }
