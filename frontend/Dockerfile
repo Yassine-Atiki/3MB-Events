@@ -19,7 +19,8 @@ RUN npm run build
 # distro repos (1.28.3-r6+) without those module pins.
 FROM alpine:3.23 AS runtime
 
-RUN apk add --no-cache nginx \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache nginx \
     && mkdir -p /usr/share/nginx/html /run/nginx \
     && rm -f /etc/nginx/http.d/default.conf
 
