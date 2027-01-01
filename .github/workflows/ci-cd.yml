@@ -132,7 +132,8 @@ jobs:
         run: |
           docker image inspect \
             3mb-events-${{ matrix.component }}:ci
-            - name: Scan Docker image with Trivy
+
+      - name: Scan Docker image with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           scan-type: image
@@ -217,54 +218,3 @@ jobs:
       - name: Logout from registry
         if: always()
         run: docker logout ghcr.io
-    name: Docker Publish - ${{ matrix.component }}
-    runs-on: ubuntu-24.04
-
-    needs:
-      - backend-ci
-      - frontend-ci
-
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-
-    permissions:
-      contents: read
-      packages: write
-
-    strategy:
-      fail-fast: false
-      matrix:
-        component:
-          - backend
-          - frontend
-
-    steps:
-      - name: Checkout source code
-        uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-
-      - name: Login to GitHub Container Registry
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \
-            -u "$GITHUB_ACTOR" --password-stdin
-
-      - name: Build and push Docker image
-        env:
-          COMPONENT: ${{ matrix.component }}
-        run: |
-          OWNER="${GITHUB_REPOSITORY_OWNER,,}"
-          IMAGE="ghcr.io/$OWNER/3mb-events-$COMPONENT:$GITHUB_SHA"
-
-          docker build \
-            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            -t "$IMAGE" \
-            "./$COMPONENT"
-
-          docker push "$IMAGE"
-
-      - name: Logout from registry
-        if: always()
-        run: docker logout ghcr.io  
